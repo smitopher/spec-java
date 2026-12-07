@@ -75,9 +75,34 @@ cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
 titles in the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) form, so each
 commit title starts with a type such as `feat:`, `fix:`, `docs:` or `ci:`. After a push to `main`,
 the workflow opens or updates a release pull request with the next version and the changelog. A
-merge of that pull request tags the release, and the workflow then attaches the jar and the harness
-distribution to the GitHub release. Before 1.0.0, a `feat:` commit raises the minor version and a
-`fix:` commit raises the patch version.
+merge of that pull request tags the release. The workflow then attaches the jars and the harness
+distribution to the GitHub release, and publishes the library to GitHub Packages. Before 1.0.0, a
+`feat:` commit raises the minor version and a `fix:` commit raises the patch version.
+
+## Use the library
+
+Each release is in the Maven registry of GitHub Packages as `io.github.smitopher:home-mandate`, with
+sources and Javadoc jars. GitHub Packages needs a token to read packages, also public ones. Give the
+token the `read:packages` scope, and keep it out of the build files. For Maven, add this repository
+to the `pom.xml` and a `<server>` with the same `id` to `~/.m2/settings.xml`:
+
+```xml
+<repository>
+  <id>github-home-mandate</id>
+  <url>https://maven.pkg.github.com/smitopher/spec-java</url>
+</repository>
+```
+
+```xml
+<dependency>
+  <groupId>io.github.smitopher</groupId>
+  <artifactId>home-mandate</artifactId>
+  <version>0.2.0</version>
+</dependency>
+```
+
+For Gradle, add the same URL as a `maven` repository with credentials, and the dependency
+`io.github.smitopher:home-mandate:0.2.0`.
 
 ## License
 
