@@ -8,9 +8,12 @@ group = "io.github.smitopher"
 version = file("version.txt").readText().trim()
 description = "Java implementation of the Home-Mandate Specification v0, written from the specification text and its conformance cases."
 
-// Compile for Java 21 (openHAB's baseline) with whatever newer JDK runs Gradle.
-tasks.withType<JavaCompile>().configureEach {
-    options.release = 21
+// Java 21 is openHAB's baseline. Gradle compiles, tests and runs the harness with a JDK 21 toolchain; the foojay
+// resolver in settings.gradle.kts downloads one when none is installed.
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
 }
 
 repositories {
