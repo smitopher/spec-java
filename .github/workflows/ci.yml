@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Build and run unit and conformance tests
+        run: ./gradlew build installDist
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: spec/go.mod
+          cache-dependency-path: spec/go.sum
+
+      # The test tool from the spec tag the submodule is pinned to (SPEC-v0 section 10.4).
+      - name: Build mandate-conformance
+        working-directory: spec
+        run: go build -o "$RUNNER_TEMP/mandate-conformance" ./cmd/mandate-conformance
+
+      - name: Run mandate-conformance against the harness
+        run: >
+          "$RUNNER_TEMP/mandate-conformance"
+          -classes evaluator
+          -report conformance-report.json
+          -exec build/install/home-mandate-harness/bin/home-mandate-harness
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: conformance-report
+          path: conformance-report.json

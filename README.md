@@ -1,0 +1,68 @@
+# Home-Mandate for Java
+
+A Java implementation of the [Home-Mandate Specification](https://github.com/home-mandate/spec).
+The code comes from the specification text and its conformance cases, not from a port of the Go or
+TypeScript implementations.
+
+**Status:** work in progress. Nothing is released yet, because a person must still review the code.
+
+## Conformance
+
+| Item           | Value                                                       |
+|----------------|-------------------------------------------------------------|
+| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)       |
+| Classes passed | `evaluator` (SPEC-v0 section 8.1)                           |
+| Not yet        | `selection`, `signatures`, `audit`, `audit-anchored`, `pdp` |
+
+CI runs `mandate-conformance` from the pinned tag against the process harness on every push and on
+every pull request. The unit tests also run the cases of `cases-v0.json`, `invalid-v0.json` and
+`digest-v0.json` directly, so a local build needs no Go toolchain.
+
+## Build
+
+Java 21 or later is necessary. Clone the repository with its submodule, because the tests read the
+conformance cases from it:
+
+```bash
+git clone --recurse-submodules https://github.com/smitopher/spec-java.git
+```
+
+Build the library and run all tests:
+
+```bash
+./gradlew build
+```
+
+## Run the conformance tool
+
+The process harness of SPEC-v0 section 10.2 reads one JSON request on each line of standard input
+and writes one JSON response on each line of standard output. You need a Go toolchain to build the
+test tool of the specification and run it against the harness:
+
+```bash
+./gradlew installDist
+```
+
+```bash
+cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
+```
+
+```bash
+./mandate-conformance -classes evaluator -report report.json -exec build/install/home-mandate-harness/bin/home-mandate-harness
+```
+
+## Design
+
+- The JSON parser rejects input that RFC 7493 (I-JSON) does not permit: duplicate member names,
+  lone surrogates, noncharacters, bytes that are not UTF-8, and a nesting depth above 32.
+- Hand-written code checks the schema of a mandate instead of a general JSON Schema library. Each
+  keyword then behaves as the specification says: the code asserts formats, lengths count code
+  points, and each pattern must match the whole string.
+- The normative data files (`vocabulary/v0.json` and `data/forbidden-codepoints-v0.json`) are copied
+  unchanged from the pinned tag. A test compares them with the SHA-256 values in
+  `conformance/manifest.json`.
+- The library has no runtime dependencies.
+
+## License
+
+Apache License 2.0. See [LICENSE](LICENSE).
