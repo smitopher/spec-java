@@ -11,12 +11,12 @@ TypeScript implementations.
 | Item           | Value                                                       |
 |----------------|-------------------------------------------------------------|
 | Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)       |
-| Classes passed | `evaluator` (SPEC-v0 section 8.1)                           |
-| Not yet        | `selection`, `signatures`, `audit`, `audit-anchored`, `pdp` |
+| Classes passed | `evaluator`, `selection` (SPEC-v0 section 8.1)              |
+| Not yet        | `signatures`, `audit`, `audit-anchored`, `pdp`              |
 
 CI runs `mandate-conformance` from the pinned tag against the process harness on every push and on
-every pull request. The unit tests also run the cases of `cases-v0.json`, `invalid-v0.json` and
-`digest-v0.json` directly, so a local build needs no Go toolchain.
+every pull request. The unit tests also run the cases of `cases-v0.json`, `invalid-v0.json`,
+`digest-v0.json` and `selection-v0.json` directly, so a local build needs no Go toolchain.
 
 ## Build
 
@@ -48,7 +48,7 @@ cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
 ```
 
 ```bash
-./mandate-conformance -classes evaluator -report report.json -exec build/install/home-mandate-harness/bin/home-mandate-harness
+./mandate-conformance -classes evaluator,selection -report report.json -exec build/install/home-mandate-harness/bin/home-mandate-harness
 ```
 
 ## Design

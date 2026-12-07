@@ -39,7 +39,7 @@ jobs:
       - name: Run mandate-conformance against the harness
         run: >
           "$RUNNER_TEMP/mandate-conformance"
-          -classes evaluator
+          -classes evaluator,selection
           -report conformance-report.json
           -exec build/install/home-mandate-harness/bin/home-mandate-harness
 

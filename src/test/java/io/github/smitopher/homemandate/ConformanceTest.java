@@ -31,13 +31,12 @@ import io.github.smitopher.homemandate.json.JsonValue.JString;
 import io.github.smitopher.homemandate.json.JsonWriter;
 
 /**
- * Runs the cases of the conformance class {@code evaluator} (SPEC-v0 section 8.1) through the process harness, the
- * same way {@code mandate-conformance -exec} does: {@code cases-v0.json}, {@code invalid-v0.json} and
- * {@code digest-v0.json} from the spec submodule.
+ * Runs the cases of the conformance classes {@code evaluator} and {@code selection} (SPEC-v0 section 8.1) through the
+ * process harness, the same way {@code mandate-conformance -exec} does, from the spec submodule.
  *
  * @author Christopher Smith - Initial contribution
  */
-class EvaluatorConformanceTest {
+class ConformanceTest {
 
     private static final Path SPEC = Path.of(System.getProperty("spec.dir", "spec"));
 
@@ -95,8 +94,46 @@ class EvaluatorConformanceTest {
     }
 
     private void runCase(CaseFile f, JObject c) throws Exception {
+        String line = "{\"op\":\"evaluate\",\"id\":" + f.raw(c.get("id")) + "," + mandateMember(f, c)
+                + ",\"request\":" + request(f, c, true) + "}";
+        assertResult(c, (JObject) JsonParser.lenient(harness.handle(line)));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> selections() throws Exception {
+        CaseFile f = CaseFile.read("selection-v0.json");
+        return f.list("cases").stream().map(v -> {
+            JObject c = (JObject) v;
+            return DynamicTest.dynamicTest(id(c), () -> {
+                StringBuilder mandates = new StringBuilder("[");
+                for (JsonValue m : ((JsonValue.JArray) c.get("mandates")).items()) {
+                    JObject stored = (JObject) m;
+                    if (mandates.length() > 1) {
+                        mandates.append(',');
+                    }
+                    mandates.append("{\"mandate\":")
+                            .append(JsonWriter.compact(new JString(f.raw(stored.get("mandate_inline")))));
+                    if (stored.has("revoked")) {
+                        mandates.append(",\"revoked\":").append(f.raw(stored.get("revoked")));
+                    }
+                    mandates.append('}');
+                }
+                mandates.append(']');
+                String line = "{\"op\":\"select\",\"id\":" + f.raw(c.get("id")) + ",\"mandates\":" + mandates
+                        + ",\"subject\":" + f.raw(c.get("subject")) + ",\"request\":" + request(f, c, false) + "}";
+                JObject response = assertResult(c, (JObject) JsonParser.lenient(harness.handle(line)));
+                assertEquals(c.get("selected") instanceof JString s ? s.value() : null, text(response, "selected"),
+                        id(c) + ": " + JsonWriter.compact(response));
+            });
+        });
+    }
+
+    /** The request of a case, with its members copied as source text. */
+    private static String request(CaseFile f, JObject c, boolean withStatus) {
+        List<String> members = withStatus ? List.of("resource", "action", "parameters", "time", "timezone", "revoked")
+                : List.of("resource", "action", "parameters", "time", "timezone");
         StringBuilder request = new StringBuilder("{");
-        for (String member : List.of("resource", "action", "parameters", "time", "timezone", "revoked")) {
+        for (String member : members) {
             if (c.has(member)) {
                 if (request.length() > 1) {
                     request.append(',');
@@ -104,12 +141,12 @@ class EvaluatorConformanceTest {
                 request.append('"').append(member).append("\":").append(f.raw(c.get(member)));
             }
         }
-        request.append('}');
-        String line = "{\"op\":\"evaluate\",\"id\":" + f.raw(c.get("id")) + "," + mandateMember(f, c) + ",\"request\":"
-                + request + "}";
-        JObject response = (JObject) JsonParser.lenient(harness.handle(line));
-        String why = id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why");
+        return request.append('}').toString();
+    }
 
+    /** Compares the members section 8 defines for cases-v0.json and selection-v0.json. */
+    private static JObject assertResult(JObject c, JObject response) {
+        String why = id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why");
         assertNull(response.get("error"), why);
         assertEquals(text(c, "expected"), text(response, "decision"), why);
         assertEquals(text(c, "reason"), text(response, "reason"), why);
@@ -129,6 +166,7 @@ class EvaluatorConformanceTest {
         } else {
             assertFalse(response.has("limited_rules"), why);
         }
+        return response;
     }
 
     @TestFactory
