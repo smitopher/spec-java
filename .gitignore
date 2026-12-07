@@ -10,3 +10,6 @@ mandate-conformance
 # Jazzer: the corpus a fuzzing run builds, and crash inputs when no inputs directory exists.
 .cifuzz-corpus/
 /crash-*
+
+# Windows wrapper script: this repository keeps LF line endings only, and Gradle regenerates it on wrapper updates.
+gradlew.bat
