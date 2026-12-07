@@ -63,6 +63,11 @@ public final class Harness {
     private final SignedMandateVerifier verifier = new SignedMandateVerifier(TEST_AUDIENCE);
 
     public static void main(String[] args) throws IOException {
+        if (args.length > 0) {
+            // The HTTP binding (section 10.3) runs only on this explicit start option, which is off by default.
+            PdpServer.serve(args);
+            return;
+        }
         Harness harness = new Harness();
         PrintStream out = new PrintStream(System.out, false, StandardCharsets.UTF_8);
         try (BufferedReader in = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8))) {
@@ -488,10 +493,15 @@ public final class Harness {
         if (!(v instanceof JString s)) {
             throw new Malformed("documents are JSON text in a string");
         }
+        return documentBytes(s.value());
+    }
+
+    /** The UTF-8 bytes of a document passed as JSON text inside a string. */
+    static byte[] documentBytes(String text) {
         // A string with a lone surrogate has no UTF-8 form. getBytes would replace it with '?', which could turn an
         // invalid document into a valid one, so the document is passed on as bytes that are not UTF-8.
         try {
-            ByteBuffer buf = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(s.value()));
+            ByteBuffer buf = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text));
             return Arrays.copyOf(buf.array(), buf.limit());
         } catch (CharacterCodingException e) {
             return new byte[] { (byte) 0xFF };

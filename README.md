@@ -8,14 +8,14 @@ TypeScript implementations.
 
 ## Conformance
 
-| Item           | Value                                                                                                               |
-|----------------|---------------------------------------------------------------------------------------------------------------------|
-| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)                                                               |
-| Classes passed | `evaluator`, `selection`, `signatures` without ES256, `audit`, `audit-anchored` without ES256 (SPEC-v0 section 8.1) |
-| Not yet        | `pdp`, ES256                                                                                                        |
+| Item           | Value                                                                                                                      |
+|----------------|----------------------------------------------------------------------------------------------------------------------------|
+| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)                                                                      |
+| Classes passed | `evaluator`, `selection`, `signatures` without ES256, `audit`, `audit-anchored` without ES256, `pdp` (SPEC-v0 section 8.1) |
+| Not yet        | ES256                                                                                                                      |
 
-CI runs `mandate-conformance` from the pinned tag against the process harness on every push and on
-every pull request. The unit tests also run the cases of these classes directly, so a local build
+CI runs `mandate-conformance` from the pinned tag on every push and on every pull request: against
+the process harness, and for `pdp` against the test PDP over HTTP. The unit tests also run the cases of these classes directly, so a local build
 needs no Go toolchain.
 
 ## Build
@@ -57,8 +57,24 @@ cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
 ```
 
 ```bash
-./mandate-conformance -classes evaluator,selection,signatures -report report.json -exec build/install/home-mandate-harness/bin/home-mandate-harness
+./mandate-conformance -classes evaluator,selection,signatures,audit,audit-anchored -report report.json -exec build/install/home-mandate-harness/bin/home-mandate-harness
 ```
+
+The class `pdp` uses the HTTP binding of SPEC-v0 section 10.3. The same program offers it only
+with the `--serve-authzen` option, on a loopback address. Both of its resources require a bearer
+token, and the program prints the arguments for the test tool. Without `--token`, it makes a random
+token:
+
+```bash
+build/install/home-mandate-harness/bin/home-mandate-harness --serve-authzen 127.0.0.1:8181
+```
+
+```bash
+./mandate-conformance -classes pdp -name home-mandate-java -version dev <the printed arguments>
+```
+
+The test PDP takes its mandates and directory from the control resource, and it does not enforce
+rate limits. Never use it in operation.
 
 ## Design
 
