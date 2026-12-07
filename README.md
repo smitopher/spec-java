@@ -68,6 +68,16 @@ cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
   `unsupported`.
 - The library has no runtime dependencies.
 
+## Releases
+
+[release-please](https://github.com/googleapis/release-please) makes the releases. It reads commit
+titles in the [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) form, so each
+commit title starts with a type such as `feat:`, `fix:`, `docs:` or `ci:`. After a push to `main`,
+the workflow opens or updates a release pull request with the next version and the changelog. A
+merge of that pull request tags the release, and the workflow then attaches the jar and the harness
+distribution to the GitHub release. Before 1.0.0, a `feat:` commit raises the minor version and a
+`fix:` commit raises the patch version.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
