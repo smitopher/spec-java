@@ -34,6 +34,14 @@ Build the library and run all tests:
 ./gradlew build
 ```
 
+The build also runs Spotless and SpotBugs, and it fails on a formatting difference or a SpotBugs finding.
+Spotless uses the Eclipse formatter settings and the import order of openHAB, from the
+`org.openhab.tools:openhab-codestyle` artifact. Format the code before a commit:
+
+```bash
+./gradlew spotlessApply
+```
+
 ## Run the conformance tool
 
 The process harness of SPEC-v0 section 10.2 reads one JSON request on each line of standard input

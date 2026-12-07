@@ -28,8 +28,8 @@ final class Ed25519 {
     private static final BigInteger P = BigInteger.TWO.pow(255).subtract(BigInteger.valueOf(19));
     private static final BigInteger L = BigInteger.TWO.pow(252)
             .add(new BigInteger("27742317777372353535851937790883648493"));
-    private static final BigInteger D = BigInteger.valueOf(-121665)
-            .multiply(BigInteger.valueOf(121666).modInverse(P)).mod(P);
+    private static final BigInteger D = BigInteger.valueOf(-121665).multiply(BigInteger.valueOf(121666).modInverse(P))
+            .mod(P);
     private static final BigInteger SQRT_M1 = BigInteger.TWO.modPow(P.subtract(BigInteger.ONE).shiftRight(2), P);
 
     private record Point(BigInteger x, BigInteger y) {
@@ -117,8 +117,8 @@ final class Ed25519 {
         BigInteger v = D.multiply(y2).add(BigInteger.ONE).mod(P);
         BigInteger v3 = v.modPow(BigInteger.valueOf(3), P);
         BigInteger v7 = v3.multiply(v3).multiply(v).mod(P);
-        BigInteger x = u.multiply(v3).multiply(u.multiply(v7).modPow(P.subtract(BigInteger.valueOf(5)).shiftRight(3), P))
-                .mod(P);
+        BigInteger x = u.multiply(v3)
+                .multiply(u.multiply(v7).modPow(P.subtract(BigInteger.valueOf(5)).shiftRight(3), P)).mod(P);
         BigInteger vx2 = v.multiply(x).multiply(x).mod(P);
         if (vx2.equals(u)) {
             // x is a square root.

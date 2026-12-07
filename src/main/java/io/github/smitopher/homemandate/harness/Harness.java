@@ -26,7 +26,6 @@ import io.github.smitopher.homemandate.Request;
 import io.github.smitopher.homemandate.Result;
 import io.github.smitopher.homemandate.Selection;
 import io.github.smitopher.homemandate.Succession;
-import io.github.smitopher.homemandate.signature.SignedMandateVerifier;
 import io.github.smitopher.homemandate.json.JsonException;
 import io.github.smitopher.homemandate.json.JsonParser;
 import io.github.smitopher.homemandate.json.JsonValue;
@@ -35,6 +34,7 @@ import io.github.smitopher.homemandate.json.JsonValue.JBool;
 import io.github.smitopher.homemandate.json.JsonValue.JObject;
 import io.github.smitopher.homemandate.json.JsonValue.JString;
 import io.github.smitopher.homemandate.json.JsonWriter;
+import io.github.smitopher.homemandate.signature.SignedMandateVerifier;
 
 /**
  * The process binding of the test interface (SPEC-v0 section 10.2): one JSON request per line on standard input, one
@@ -164,11 +164,11 @@ public final class Harness {
                 // The status comes from the stored mandates, so a select request carries no revoked of its own.
                 RequestReader reader = new RequestReader(r, false);
                 Selection.Outcome outcome = selection.select(stored, subject, reader.request, reader.valid);
-                JObject response = result(outcome.result());
+                Map<String, JsonValue> m = resultMembers(outcome.result());
                 if (outcome.selected() != null) {
-                    response.members().put("selected", new JString(outcome.selected()));
+                    m.put("selected", new JString(outcome.selected()));
                 }
-                yield response;
+                yield new JObject(m);
             }
             case "succession" -> {
                 members(req, Set.of("stored", "offered", "stored_revoked"));
@@ -215,6 +215,10 @@ public final class Harness {
     }
 
     static JObject result(Result r) {
+        return new JObject(resultMembers(r));
+    }
+
+    private static Map<String, JsonValue> resultMembers(Result r) {
         Map<String, JsonValue> m = new LinkedHashMap<>();
         m.put("decision", new JString(r.decision().code()));
         m.put("reason", new JString(r.reason().code()));
@@ -237,7 +241,7 @@ public final class Harness {
         if (!r.limitedRules().isEmpty()) {
             m.put("limited_rules", new JArray(r.limitedRules().stream().<JsonValue> map(JString::new).toList()));
         }
-        return new JObject(m);
+        return m;
     }
 
     /**

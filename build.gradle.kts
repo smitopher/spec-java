@@ -2,6 +2,8 @@ plugins {
     `java-library`
     application
     `maven-publish`
+    id("com.diffplug.spotless") version "8.12.0"
+    id("com.github.spotbugs") version "6.5.15"
 }
 
 group = "io.github.smitopher"
@@ -23,7 +25,11 @@ repositories {
     mavenCentral()
 }
 
+// The formatter settings and import order of openHAB, which the add-on on top of this library uses too.
+val codestyle = configurations.create("codestyle")
+
 dependencies {
+    codestyle("org.openhab.tools:openhab-codestyle:0.18.0") { isTransitive = false }
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
@@ -38,6 +44,37 @@ application {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
+}
+
+val codestyleDir = layout.buildDirectory.dir("codestyle")
+val extractCodestyle =
+    tasks.register<Sync>("extractCodestyle") {
+        from(zipTree(codestyle.singleFile)) {
+            include("openhab_codestyle.xml")
+        }
+        into(codestyleDir)
+    }
+
+spotless {
+    java {
+        eclipse("4.41").configFile(codestyleDir.get().file("openhab_codestyle.xml"))
+        removeUnusedImports()
+        // The order of openhab.importorder in the same artifact.
+        importOrder("java", "javax", "org", "com", "")
+        endWithNewline()
+    }
+    kotlinGradle {
+        ktlint()
+    }
+}
+
+tasks.matching { it.name.startsWith("spotless") }.configureEach {
+    dependsOn(extractCodestyle)
+}
+
+spotbugs {
+    toolVersion = "4.10.5"
+    effort = com.github.spotbugs.snom.Effort.MAX
 }
 
 tasks.javadoc {
@@ -57,7 +94,12 @@ tasks.jar {
 tasks.test {
     useJUnitPlatform()
     // The conformance cases come from the spec submodule, pinned to the tag this library conforms to.
-    systemProperty("spec.dir", layout.projectDirectory.dir("spec").asFile.absolutePath)
+    systemProperty(
+        "spec.dir",
+        layout.projectDirectory
+            .dir("spec")
+            .asFile.absolutePath,
+    )
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT

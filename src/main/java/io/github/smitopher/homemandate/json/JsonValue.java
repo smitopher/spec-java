@@ -4,6 +4,8 @@ package io.github.smitopher.homemandate.json;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -18,7 +20,12 @@ public sealed interface JsonValue {
     /** Largest magnitude of an integer in a mandate or a request: 2^53 − 1 (SPEC-v0 section 3.1). */
     BigInteger MAX_SAFE = BigInteger.valueOf(9007199254740991L);
 
+    /** Members in the order of the document, which {@link JsonWriter#compact} keeps. */
     record JObject(Map<String, JsonValue> members) implements JsonValue {
+        public JObject {
+            members = Collections.unmodifiableMap(new LinkedHashMap<>(members));
+        }
+
         public JsonValue get(String name) {
             return members.get(name);
         }
@@ -29,6 +36,9 @@ public sealed interface JsonValue {
     }
 
     record JArray(List<JsonValue> items) implements JsonValue {
+        public JArray {
+            items = List.copyOf(items);
+        }
     }
 
     record JString(String value) implements JsonValue {

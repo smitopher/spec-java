@@ -21,6 +21,10 @@ import io.github.smitopher.homemandate.Mandate.Decision;
 public record Result(Decision decision, Reason reason, String ruleId, Approval approval, String mandateDigest,
         boolean enforced, boolean confirm, List<String> limitedRules) {
 
+    public Result {
+        limitedRules = List.copyOf(limitedRules);
+    }
+
     /** Reason codes in the order of precedence of section 4.1. */
     public enum Reason {
         NO_MANDATE,
