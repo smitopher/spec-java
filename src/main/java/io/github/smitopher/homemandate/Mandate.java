@@ -4,6 +4,8 @@ package io.github.smitopher.homemandate;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,6 +29,10 @@ public record Mandate(String id, String principal, String clientId, boolean audi
         Approval approval, Timestamp validFrom, Timestamp expires, String issuer, Long version, String audience,
         String digest, JObject document) {
 
+    public Mandate {
+        rules = List.copyOf(rules);
+    }
+
     public enum Decision {
         ALLOW,
         ASK,
@@ -38,6 +44,9 @@ public record Mandate(String id, String principal, String clientId, boolean audi
     }
 
     public record Approval(String timeout, List<String> approvers) {
+        public Approval {
+            approvers = List.copyOf(approvers);
+        }
     }
 
     /** A resource selector. Null fields are not given; {@code any} is given only alone. */
@@ -49,6 +58,10 @@ public record Mandate(String id, String principal, String clientId, boolean audi
      * without a {@code time_window}; {@code weekdays} and {@code dates} are null when not given.
      */
     public record Conditions(int windowStart, int windowEnd, Set<DayOfWeek> weekdays, List<LocalDate[]> dates) {
+        public Conditions {
+            weekdays = weekdays == null ? null : Set.copyOf(weekdays);
+            dates = dates == null ? null : List.copyOf(dates);
+        }
     }
 
     /** A constraint on a parameter (section 4.5). Values are {@link Long} or {@link String}. */
@@ -57,9 +70,15 @@ public record Mandate(String id, String principal, String clientId, boolean audi
         }
 
         record OneOf(List<Object> values) implements Constraint {
+            public OneOf {
+                values = List.copyOf(values);
+            }
         }
 
         record NoneOf(List<Object> values) implements Constraint {
+            public NoneOf {
+                values = List.copyOf(values);
+            }
         }
     }
 
@@ -70,5 +89,9 @@ public record Mandate(String id, String principal, String clientId, boolean audi
     public record Rule(String id, Selector resource, List<String> actions, Decision decision, Timestamp validFrom,
             Timestamp expires, Conditions conditions, Map<String, Constraint> constraints, boolean hasLimits,
             Approval approval, boolean allowCritical) {
+        public Rule {
+            actions = List.copyOf(actions);
+            constraints = Collections.unmodifiableMap(new LinkedHashMap<>(constraints));
+        }
     }
 }

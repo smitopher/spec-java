@@ -120,11 +120,10 @@ public final class Evaluator {
                 if (mandate.auditMode() && !critical) {
                     // Step 6: not enforced, but a matching ask rule still asks for a confirmation.
                     boolean confirm = first(matching, Decision.ASK) != null;
-                    return new Result(Decision.DENY, Reason.RULE, decidingRule.id(), confirm ? approval : null,
-                            digest, false, confirm, List.of());
+                    return new Result(Decision.DENY, Reason.RULE, decidingRule.id(), confirm ? approval : null, digest,
+                            false, confirm, List.of());
                 }
-                return new Result(Decision.DENY, Reason.RULE, decidingRule.id(), null, digest, true, false,
-                        List.of());
+                return new Result(Decision.DENY, Reason.RULE, decidingRule.id(), null, digest, true, false, List.of());
             }
             case ASK -> {
                 return new Result(Decision.ASK, Reason.RULE, decidingRule.id(), approval, digest, true, false,
@@ -141,8 +140,7 @@ public final class Evaluator {
                     }
                 }
                 List<String> limited = matching.stream().filter(Rule::hasLimits).map(Rule::id).toList();
-                return new Result(Decision.ALLOW, Reason.RULE, decidingRule.id(), null, digest, true, false,
-                        limited);
+                return new Result(Decision.ALLOW, Reason.RULE, decidingRule.id(), null, digest, true, false, limited);
             }
         }
         throw new IllegalStateException();
@@ -312,11 +310,11 @@ public final class Evaluator {
             }
             Object v = parameterValue(raw);
             boolean ok = switch (e.getValue()) {
-                case Constraint.Range r -> v instanceof Long i && (r.min() == null || i >= r.min())
-                        && (r.max() == null || i <= r.max());
+                case Constraint.Range r ->
+                    v instanceof Long i && (r.min() == null || i >= r.min()) && (r.max() == null || i <= r.max());
                 case Constraint.OneOf o -> o.values().contains(v);
-                case Constraint.NoneOf o -> !o.values().isEmpty() && o.values().get(0).getClass() == v.getClass()
-                        && !o.values().contains(v);
+                case Constraint.NoneOf o ->
+                    !o.values().isEmpty() && o.values().get(0).getClass() == v.getClass() && !o.values().contains(v);
             };
             if (!ok) {
                 return false;

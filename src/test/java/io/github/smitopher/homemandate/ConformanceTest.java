@@ -93,8 +93,8 @@ class ConformanceTest {
     }
 
     private void runCase(CaseFile f, JObject c) throws Exception {
-        String line = "{\"op\":\"evaluate\",\"id\":" + f.raw(c.get("id")) + "," + mandateMember(f, c)
-                + ",\"request\":" + request(f, c, true) + "}";
+        String line = "{\"op\":\"evaluate\",\"id\":" + f.raw(c.get("id")) + "," + mandateMember(f, c) + ",\"request\":"
+                + request(f, c, true) + "}";
         assertResult(c, (JObject) JsonParser.lenient(harness.handle(line)));
     }
 
@@ -120,7 +120,8 @@ class ConformanceTest {
                 mandates.append(']');
                 // mandate-conformance leaves the member out when no mandates are stored.
                 String stored = mandates.length() == 2 ? "" : ",\"mandates\":" + mandates;
-                String line = "{\"op\":\"select\",\"id\":" + f.raw(c.get("id")) + stored + ",\"subject\":" + f.raw(c.get("subject")) + ",\"request\":" + request(f, c, false) + "}";
+                String line = "{\"op\":\"select\",\"id\":" + f.raw(c.get("id")) + stored + ",\"subject\":"
+                        + f.raw(c.get("subject")) + ",\"request\":" + request(f, c, false) + "}";
                 JObject response = assertResult(c, (JObject) JsonParser.lenient(harness.handle(line)));
                 assertEquals(c.get("selected") instanceof JString s ? s.value() : null, text(response, "selected"),
                         id(c) + ": " + JsonWriter.compact(response));

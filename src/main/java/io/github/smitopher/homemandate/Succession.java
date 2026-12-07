@@ -49,7 +49,8 @@ public final class Succession {
         if (!ordered) {
             return Outcome.REJECT;
         }
-        boolean confirm = storedRevoked || weakens(stored, offered) || switchesAuditModeOn(stored, storedRevoked, offered);
+        boolean confirm = storedRevoked || weakens(stored, offered)
+                || switchesAuditModeOn(stored, storedRevoked, offered);
         return new Outcome(true, confirm);
     }
 

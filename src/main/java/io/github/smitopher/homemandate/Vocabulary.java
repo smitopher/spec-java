@@ -3,6 +3,7 @@
 package io.github.smitopher.homemandate;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -28,9 +29,16 @@ public final class Vocabulary {
      * {@code values} is empty where it lists no permitted values.
      */
     public record Parameter(Type type, Long minimum, Long maximum, List<String> values, boolean required) {
+        public Parameter {
+            values = List.copyOf(values);
+        }
     }
 
     public record Action(boolean critical, Map<String, Parameter> parameters, List<List<String>> requiredOneOf) {
+        public Action {
+            parameters = Collections.unmodifiableMap(new LinkedHashMap<>(parameters));
+            requiredOneOf = List.copyOf(requiredOneOf.stream().<List<String>> map(List::copyOf).toList());
+        }
     }
 
     /** The vocabulary of the v0 formats. */

@@ -24,6 +24,14 @@ public final class Selection {
 
     /** A stored document as the implementation holds it, valid or not, with its status. */
     public record Stored(byte[] document, boolean revoked) {
+        public Stored {
+            document = document.clone();
+        }
+
+        @Override
+        public byte[] document() {
+            return document.clone();
+        }
     }
 
     /** The agent and principal of a request, as the PEP determines them. */

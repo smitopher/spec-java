@@ -9,8 +9,8 @@ import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HexFormat;
 import java.util.HashSet;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -71,8 +71,8 @@ public final class MandateParser {
     private static final Set<String> MANDATE_MEMBERS = Set.of("type", "id", "name", "principal", "agent", "enforce",
             "rules", "default", "approval", "limits", "valid_from", "expires", "issuer", "audience", "version",
             "created_by", "created_at");
-    private static final List<String> MANDATE_REQUIRED = List.of("type", "id", "principal", "agent", "rules",
-            "default", "approval", "limits", "valid_from", "created_by", "created_at");
+    private static final List<String> MANDATE_REQUIRED = List.of("type", "id", "principal", "agent", "rules", "default",
+            "approval", "limits", "valid_from", "created_by", "created_at");
     private static final Set<String> RULE_MEMBERS = Set.of("id", "resource", "actions", "decision", "note",
             "valid_from", "expires", "conditions", "constraints", "limits", "approval", "allow_critical");
     private static final List<String> WEEKDAYS = List.of("mon", "tue", "wed", "thu", "fri", "sat", "sun");
@@ -189,8 +189,8 @@ public final class MandateParser {
             }
             rules.add(rule);
         }
-        return new Mandate(id, principal, clientId, auditMode, List.copyOf(rules), approval, validFrom, expires,
-                issuer, version, audience, digest(root), root);
+        return new Mandate(id, principal, clientId, auditMode, List.copyOf(rules), approval, validFrom, expires, issuer,
+                version, audience, digest(root), root);
     }
 
     private Rule rule(JsonValue value) throws InvalidMandateException {
@@ -297,8 +297,7 @@ public final class MandateParser {
     }
 
     /** Section 3.1 item 4. */
-    private void checkActions(Selector selector, List<String> actions, String where)
-            throws InvalidMandateException {
+    private void checkActions(Selector selector, List<String> actions, String where) throws InvalidMandateException {
         String category = selector.category();
         if (category != null && !vocabulary.hasCategory(category)) {
             // An extension category: validity must not depend on which extensions are known.
@@ -505,8 +504,7 @@ public final class MandateParser {
 
     private static void ruleLimits(JsonValue value, String where) throws InvalidMandateException {
         JObject l = object(value, where + " limits");
-        members(l, Set.of("max_actions_per_hour", "max_actions_per_day", "min_interval"), List.of(),
-                where + " limits");
+        members(l, Set.of("max_actions_per_hour", "max_actions_per_day", "min_interval"), List.of(), where + " limits");
         if (l.members().isEmpty()) {
             throw invalid(where + " limits are empty");
         }

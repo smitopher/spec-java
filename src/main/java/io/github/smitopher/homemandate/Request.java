@@ -2,6 +2,8 @@
 
 package io.github.smitopher.homemandate;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -23,4 +25,9 @@ import io.github.smitopher.homemandate.json.JsonValue;
  */
 public record Request(String entityId, String category, List<String> areas, boolean critical, String action,
         Map<String, JsonValue> parameters, String time, String timezone, boolean revoked) {
+
+    public Request {
+        areas = List.copyOf(areas);
+        parameters = Collections.unmodifiableMap(new LinkedHashMap<>(parameters));
+    }
 }
