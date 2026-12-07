@@ -4,17 +4,11 @@ package io.github.smitopher.homemandate.signature;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Set;
 
 import io.github.smitopher.homemandate.Mandate;
 import io.github.smitopher.homemandate.MandateParser;
 import io.github.smitopher.homemandate.MandateParser.InvalidMandateException;
 import io.github.smitopher.homemandate.Vocabulary;
-import io.github.smitopher.homemandate.json.JsonException;
-import io.github.smitopher.homemandate.json.JsonParser;
-import io.github.smitopher.homemandate.json.JsonValue;
-import io.github.smitopher.homemandate.json.JsonValue.JObject;
-import io.github.smitopher.homemandate.json.JsonValue.JString;
 import io.github.smitopher.homemandate.json.JsonWriter;
 
 /**
@@ -33,7 +27,6 @@ public final class SignedMandateVerifier {
 
     /** Greatest size of a signed mandate in compact serialization, checked before it is split (section 7.1). */
     public static final int MAX_BYTES = 524_288;
-    private static final int MAX_HEADER_BYTES = 256;
 
     public sealed interface Verdict {
         record Valid(Mandate mandate) implements Verdict {
@@ -75,39 +68,27 @@ public final class SignedMandateVerifier {
         if (segments.length != 3) {
             return new Verdict.Invalid("not three segments");
         }
-        byte[] header = Base64Url.decode(segments[0]);
         byte[] payload = Base64Url.decode(segments[1]);
         byte[] signature = Base64Url.decode(segments[2]);
-        if (header == null || payload == null || signature == null) {
+        if (payload == null || signature == null) {
             return new Verdict.Invalid("a segment is not base64url in its one spelling");
         }
-        if (header.length > MAX_HEADER_BYTES) {
-            return new Verdict.Invalid("protected header longer than 256 bytes");
+        JwsHeader header = JwsHeader.parse(segments[0]);
+        if (header == null) {
+            return new Verdict.Invalid("protected header breaks section 7.1");
         }
-        JsonValue h;
-        try {
-            h = JsonParser.strict(header);
-        } catch (JsonException e) {
-            return new Verdict.Invalid("protected header is not I-JSON");
-        }
-        // Exactly alg and kid, compared after escapes are resolved; a key is never taken from the signed object.
-        if (!(h instanceof JObject hdr) || !hdr.members().keySet().equals(Set.of("alg", "kid"))
-                || !(hdr.get("alg") instanceof JString alg) || !(hdr.get("kid") instanceof JString kid)
-                || !JwkSet.KID.matcher(kid.value()).matches()) {
-            return new Verdict.Invalid("protected header has other members than alg and kid");
-        }
-        if ("ES256".equals(alg.value())) {
+        if ("ES256".equals(header.alg())) {
             return new Verdict.Unsupported("ES256");
         }
-        if (!"EdDSA".equals(alg.value())) {
-            return new Verdict.Invalid("algorithm " + alg.value());
+        if (!"EdDSA".equals(header.alg())) {
+            return new Verdict.Invalid("algorithm " + header.alg());
         }
 
         JwkSet keys = JwkSet.parse(keySet);
         if (!keys.usable()) {
             return new Verdict.Invalid("the key set cannot be used");
         }
-        JwkSet.Key key = keys.key(kid.value());
+        JwkSet.Key key = keys.key(header.kid());
         if (key == null) {
             return new Verdict.Invalid("unknown kid");
         }

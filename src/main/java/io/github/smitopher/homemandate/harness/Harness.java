@@ -6,6 +6,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.math.BigDecimal;
 import java.nio.ByteBuffer;
 import java.nio.CharBuffer;
 import java.nio.charset.CharacterCodingException;
@@ -17,7 +18,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Stream;
 
+import io.github.smitopher.homemandate.AuditVerifier;
 import io.github.smitopher.homemandate.Evaluator;
 import io.github.smitopher.homemandate.Mandate;
 import io.github.smitopher.homemandate.MandateParser;
@@ -26,14 +29,17 @@ import io.github.smitopher.homemandate.Request;
 import io.github.smitopher.homemandate.Result;
 import io.github.smitopher.homemandate.Selection;
 import io.github.smitopher.homemandate.Succession;
+import io.github.smitopher.homemandate.Vocabulary;
 import io.github.smitopher.homemandate.json.JsonException;
 import io.github.smitopher.homemandate.json.JsonParser;
 import io.github.smitopher.homemandate.json.JsonValue;
 import io.github.smitopher.homemandate.json.JsonValue.JArray;
 import io.github.smitopher.homemandate.json.JsonValue.JBool;
+import io.github.smitopher.homemandate.json.JsonValue.JNumber;
 import io.github.smitopher.homemandate.json.JsonValue.JObject;
 import io.github.smitopher.homemandate.json.JsonValue.JString;
 import io.github.smitopher.homemandate.json.JsonWriter;
+import io.github.smitopher.homemandate.signature.CheckpointKeys;
 import io.github.smitopher.homemandate.signature.SignedMandateVerifier;
 
 /**
@@ -48,7 +54,8 @@ public final class Harness {
     static final String NAME = "home-mandate-java";
     /** The verifier under test counts as this audience (SPEC-v0 section 8, signed-v0.json). */
     static final String TEST_AUDIENCE = "hm-verifier:conf-0001";
-    private static final List<String> OPS = List.of("validate", "evaluate", "select", "succession", "verify_signed");
+    private static final List<String> OPS = List.of("validate", "evaluate", "select", "succession", "verify_signed",
+            "verify_audit", "entry_digest");
 
     private final MandateParser parser = new MandateParser();
     private final Evaluator evaluator = new Evaluator();
@@ -210,8 +217,142 @@ public final class Harness {
                     case SignedMandateVerifier.Verdict.Unsupported u -> unsupported();
                 };
             }
+            case "verify_audit" -> verifyAudit(req);
+            case "entry_digest" -> {
+                members(req, Set.of("entry"));
+                String digest = AuditVerifier.entryDigest(entryText(req.get("entry")));
+                yield digest == null ? error("the entry has no digest")
+                        : new JObject(Map.of("digest", new JString(digest)));
+            }
             default -> unsupported();
         };
+    }
+
+    private static JObject verifyAudit(JObject req) throws Malformed {
+        members(req, Set.of("entries", "jsonl", "entries_base64", "jsonl_base64", "keys", "log_id", "last_seen"));
+        long forms = Stream.of("entries", "jsonl", "entries_base64", "jsonl_base64").filter(req::has).count();
+        if (forms > 1) {
+            throw new Malformed("one form of the log");
+        }
+        // mandate-conformance omits empty arrays and strings (omitempty): no form at all is a log without entries.
+        List<byte[]> entries = new ArrayList<>();
+        if (req.has("entries")) {
+            JsonValue v = req.get("entries");
+            for (JsonValue e : array(v, "entries")) {
+                entries.add(entryText(e));
+            }
+        } else if (req.has("entries_base64")) {
+            JsonValue v = req.get("entries_base64");
+            for (JsonValue e : array(v, "entries_base64")) {
+                if (!(e instanceof JString s)) {
+                    throw new Malformed("entries_base64 holds strings");
+                }
+                entries.add(base64(s.value()));
+            }
+        } else if (req.has("jsonl")) {
+            JsonValue v = req.get("jsonl");
+            entries = AuditVerifier.splitLines(entryText(v));
+        } else if (req.get("jsonl_base64") instanceof JString s) {
+            entries = AuditVerifier.splitLines(base64(s.value()));
+        } else if (req.has("jsonl_base64")) {
+            throw new Malformed("jsonl_base64 is a string");
+        }
+
+        CheckpointKeys keys = null;
+        String logId = null;
+        AuditVerifier.LastSeen lastSeen = null;
+        if (req.has("keys")) {
+            keys = CheckpointKeys.parse(mandateText(req.get("keys")));
+            if (keys == null) {
+                return error("the key set cannot be used");
+            }
+            if (req.has("log_id")) {
+                logId = optionalString(req, "log_id");
+            }
+            if (req.get("last_seen") instanceof JObject ls) {
+                members(ls, Set.of("seq", "digest"), false);
+                Long seq = ls.get("seq") instanceof JNumber n ? n.safeInteger() : null;
+                if (seq == null || !(ls.get("digest") instanceof JString d)) {
+                    throw new Malformed("last_seen has an integer seq and a digest");
+                }
+                try {
+                    lastSeen = new AuditVerifier.LastSeen(seq, d.value());
+                } catch (IllegalArgumentException e) {
+                    return error(e.getMessage());
+                }
+            } else if (req.has("last_seen")) {
+                throw new Malformed("last_seen is an object");
+            }
+        } else if (req.has("log_id") || req.has("last_seen")) {
+            throw new Malformed("log_id and last_seen only with keys");
+        }
+
+        return switch (new AuditVerifier(keys, logId, lastSeen, Vocabulary.V0).verify(entries)) {
+            case AuditVerifier.Unsupported u -> unsupported();
+            case AuditVerifier.Report r -> {
+                Map<String, JsonValue> m = new LinkedHashMap<>();
+                m.put("valid", new JBool(r.valid()));
+                m.put("entries", number(r.entries()));
+                putNumber(m, "broken_at", r.brokenAt());
+                putNumber(m, "anchored", r.anchored());
+                putNumber(m, "integrity_broken_at", r.integrityBrokenAt());
+                putNumber(m, "conformance_broken_at", r.conformanceBrokenAt());
+                putNumber(m, "unknown_version_at", r.unknownVersionAt());
+                putNumber(m, "checkpoint_gap_at", r.checkpointGapAt());
+                yield new JObject(m);
+            }
+        };
+    }
+
+    private static List<JsonValue> array(JsonValue v, String name) throws Malformed {
+        if (!(v instanceof JArray a)) {
+            throw new Malformed(name + " is an array");
+        }
+        return a.items();
+    }
+
+    private static void putNumber(Map<String, JsonValue> m, String name, Long value) {
+        if (value != null) {
+            m.put(name, number(value));
+        }
+    }
+
+    private static JNumber number(long value) {
+        return new JNumber(Long.toString(value), BigDecimal.valueOf(value));
+    }
+
+    /**
+     * An entry or a log as text. A lone surrogate has no UTF-8 form, so it is passed on in the generalized form of
+     * UTF-8 (three bytes), which is not UTF-8: the entry is then not I-JSON, but its other members stay readable.
+     */
+    private static byte[] entryText(JsonValue v) throws Malformed {
+        if (!(v instanceof JString s)) {
+            throw new Malformed("entries and logs are JSON text in a string");
+        }
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        String t = s.value();
+        for (int i = 0; i < t.length(); i++) {
+            int cp = t.codePointAt(i);
+            if (Character.isSupplementaryCodePoint(cp)) {
+                i++;
+            }
+            if (cp < 0x80) {
+                out.write(cp);
+            } else if (cp < 0x800) {
+                out.write(0xC0 | cp >> 6);
+                out.write(0x80 | cp & 0x3F);
+            } else if (cp < 0x10000) {
+                out.write(0xE0 | cp >> 12);
+                out.write(0x80 | cp >> 6 & 0x3F);
+                out.write(0x80 | cp & 0x3F);
+            } else {
+                out.write(0xF0 | cp >> 18);
+                out.write(0x80 | cp >> 12 & 0x3F);
+                out.write(0x80 | cp >> 6 & 0x3F);
+                out.write(0x80 | cp & 0x3F);
+            }
+        }
+        return out.toByteArray();
     }
 
     static JObject result(Result r) {
