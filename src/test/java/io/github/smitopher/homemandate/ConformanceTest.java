@@ -178,9 +178,10 @@ class ConformanceTest {
             JObject c = (JObject) v;
             return DynamicTest.dynamicTest(id(c), () -> {
                 String keys = Files.readString(SPEC.resolve(text(c, "keys")), StandardCharsets.UTF_8);
+                // mandate-conformance omits an empty issuer (omitempty); g09 has one.
+                String issuer = text(c, "issuer").isEmpty() ? "" : ",\"issuer\":" + f.raw(c.get("issuer"));
                 String line = "{\"op\":\"verify_signed\",\"id\":" + f.raw(c.get("id")) + ",\"jws\":"
-                        + f.raw(c.get("jws")) + ",\"issuer\":" + f.raw(c.get("issuer")) + ",\"keys\":"
-                        + JsonWriter.compact(new JString(keys)) + "}";
+                        + f.raw(c.get("jws")) + issuer + ",\"keys\":" + JsonWriter.compact(new JString(keys)) + "}";
                 JObject response = (JObject) JsonParser.lenient(harness.handle(line));
                 String why = id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why");
                 if (c.has("requires")) {
