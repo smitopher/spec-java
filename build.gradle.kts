@@ -73,7 +73,7 @@ dependencies {
     // line built on Jackson 2, which openHAB ships.
     implementation("com.networknt:json-schema-validator:2.0.8")
     // The Jackson that networknt 2.0.8 asks for (2.22.1) has known vulnerabilities; the newest 2.22 patch fixes them.
-    implementation(platform("com.fasterxml.jackson:jackson-bom:2.22.4"))
+    implementation(platform("com.fasterxml.jackson:jackson-bom:2.23.0"))
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation("org.junit.jupiter:junit-jupiter-params")
