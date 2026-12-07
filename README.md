@@ -20,8 +20,9 @@ needs no Go toolchain.
 
 ## Build
 
-Java 21 or later is necessary. Clone the repository with its submodule, because the tests read the
-conformance cases from it:
+Gradle needs a JDK 17 or later to run. The build itself uses a Java 21 toolchain. If no JDK 21 is
+installed, the foojay resolver downloads one. Clone the repository with its submodule, because the
+tests read the conformance cases from it:
 
 ```bash
 git clone --recurse-submodules https://github.com/smitopher/spec-java.git
