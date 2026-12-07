@@ -81,4 +81,11 @@ distribution to the GitHub release. Before 1.0.0, a `feat:` commit raises the mi
 
 ## License
 
-Apache License 2.0. See [LICENSE](LICENSE).
+The code is licensed under Apache 2.0, see [LICENSE](LICENSE), like the code of the specification repository.
+The files `vocabulary-v0.json` and `forbidden-codepoints-v0.json` under `src/main/resources` are unchanged copies
+from the specification repository, which licenses them under Apache 2.0.
+The specification text (`SPEC-*.md`) is licensed under CC BY 4.0, and this repository contains it only through
+the `spec` submodule.
+The licenses do not cover the name Home-Mandate and its logo.
+[TRADEMARKS.md](https://github.com/home-mandate/.github/blob/main/TRADEMARKS.md) says how others may use them,
+also in their own implementations.
