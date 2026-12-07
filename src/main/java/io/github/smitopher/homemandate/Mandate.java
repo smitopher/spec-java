@@ -11,17 +11,23 @@ import java.util.Map;
 import java.util.Set;
 
 import io.github.smitopher.homemandate.Timestamps.Timestamp;
+import io.github.smitopher.homemandate.json.JsonValue.JObject;
 
 /**
  * A valid mandate (SPEC-v0 section 3). Instances come only from {@link MandateParser}, so every instance has passed
  * the checks of section 3.1.
  *
- * @param digest {@code sha256:} and the hex SHA-256 of the canonical form (section 3.2)
  * @param expires null if the mandate does not expire
+ * @param issuer null without {@code issuer} and {@code version} (section 3.5)
+ * @param version null without {@code issuer} and {@code version}
+ * @param audience null without {@code audience}
+ * @param digest {@code sha256:} and the hex SHA-256 of the canonical form (section 3.2)
+ * @param document the parsed document, for the canonical form and for comparing versions (section 3.5)
  * @author Christopher Smith - Initial contribution
  */
 public record Mandate(String id, String principal, String clientId, boolean auditMode, List<Rule> rules,
-        Approval approval, Timestamp validFrom, Timestamp expires, String digest) {
+        Approval approval, Timestamp validFrom, Timestamp expires, String issuer, Long version, String audience,
+        String digest, JObject document) {
 
     public enum Decision {
         ALLOW,

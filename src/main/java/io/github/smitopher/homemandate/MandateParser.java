@@ -168,13 +168,13 @@ public final class MandateParser {
         if (root.has("issuer") != root.has("version")) {
             throw invalid("issuer and version appear together");
         }
+        String issuer = null;
+        Long version = null;
         if (root.has("issuer")) {
-            uri(root.get("issuer"), "issuer");
-            integer(root.get("version"), 1, JsonValue.MAX_SAFE.longValueExact(), "version");
+            issuer = uri(root.get("issuer"), "issuer");
+            version = integer(root.get("version"), 1, JsonValue.MAX_SAFE.longValueExact(), "version");
         }
-        if (root.has("audience")) {
-            uri(root.get("audience"), "audience");
-        }
+        String audience = root.has("audience") ? uri(root.get("audience"), "audience") : null;
         displayed(root.get("created_by"), 1, 128, "created_by");
         dateTime(root.get("created_at"), "created_at");
 
@@ -192,7 +192,7 @@ public final class MandateParser {
             rules.add(rule);
         }
         return new Mandate(id, principal, clientId, auditMode, List.copyOf(rules), approval, validFrom, expires,
-                digest(root));
+                issuer, version, audience, digest(root), root);
     }
 
     private Rule rule(JsonValue value) throws InvalidMandateException {
@@ -599,11 +599,12 @@ public final class MandateParser {
         return s;
     }
 
-    private static void integer(JsonValue v, long min, long max, String where) throws InvalidMandateException {
+    private static long integer(JsonValue v, long min, long max, String where) throws InvalidMandateException {
         Long i = v instanceof JNumber n ? n.safeInteger() : null;
         if (i == null || i < min || i > max) {
             throw invalid(where + " is an integer from " + min + " to " + max);
         }
+        return i;
     }
 
     private static String matching(JsonValue v, Pattern p, String where) throws InvalidMandateException {
