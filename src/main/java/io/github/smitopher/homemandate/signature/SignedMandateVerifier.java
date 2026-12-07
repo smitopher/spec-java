@@ -15,8 +15,7 @@ import io.github.smitopher.homemandate.json.JsonWriter;
  * Verifies a signed mandate (SPEC-v0 section 7.1, conditions 1 and 2): a compact JWS whose payload is the canonical
  * form of a valid mandate, signed with a key trusted for the issuer the mandate names, for this verifier's audience.
  * <p>
- * Supports {@code EdDSA} with Ed25519, which section 7.1 requires. {@code ES256} is optional and not supported yet; a
- * signature with it yields {@link Verdict.Unsupported}.
+ * Supports {@code EdDSA} with Ed25519, which section 7.1 requires, and the optional {@code ES256}.
  * <p>
  * Succession (condition 3) and the configuration that lets an issuer issue for a principal and an agent are the
  * caller's: see {@link io.github.smitopher.homemandate.Succession}.
@@ -33,10 +32,6 @@ public final class SignedMandateVerifier {
         }
 
         record Invalid(String reason) implements Verdict {
-        }
-
-        /** The signature uses an optional algorithm this verifier does not support. */
-        record Unsupported(String algorithm) implements Verdict {
         }
     }
 
@@ -77,10 +72,7 @@ public final class SignedMandateVerifier {
         if (header == null) {
             return new Verdict.Invalid("protected header breaks section 7.1");
         }
-        if ("ES256".equals(header.alg())) {
-            return new Verdict.Unsupported("ES256");
-        }
-        if (!"EdDSA".equals(header.alg())) {
+        if (!"EdDSA".equals(header.alg()) && !"ES256".equals(header.alg())) {
             return new Verdict.Invalid("algorithm " + header.alg());
         }
 
@@ -92,11 +84,11 @@ public final class SignedMandateVerifier {
         if (key == null) {
             return new Verdict.Invalid("unknown kid");
         }
-        if (key.type() != JwkSet.Type.ED25519) {
+        if (key.type() != (header.alg().equals("EdDSA") ? JwkSet.Type.ED25519 : JwkSet.Type.P256)) {
             return new Verdict.Invalid("alg does not match the type of the key");
         }
         byte[] signingInput = (segments[0] + "." + segments[1]).getBytes(StandardCharsets.US_ASCII);
-        if (!Ed25519.verify(key.x(), signingInput, signature)) {
+        if (!key.verify(signingInput, signature)) {
             return new Verdict.Invalid("signature does not verify");
         }
 

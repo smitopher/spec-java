@@ -219,7 +219,6 @@ public final class Harness {
                         yield new JObject(m);
                     }
                     case SignedMandateVerifier.Verdict.Invalid i -> new JObject(Map.of("valid", new JBool(false)));
-                    case SignedMandateVerifier.Verdict.Unsupported u -> unsupported();
                 };
             }
             case "verify_audit" -> verifyAudit(req);
@@ -292,21 +291,17 @@ public final class Harness {
             throw new Malformed("log_id and last_seen only with keys");
         }
 
-        return switch (new AuditVerifier(keys, logId, lastSeen, Vocabulary.V0).verify(entries)) {
-            case AuditVerifier.Unsupported u -> unsupported();
-            case AuditVerifier.Report r -> {
-                Map<String, JsonValue> m = new LinkedHashMap<>();
-                m.put("valid", new JBool(r.valid()));
-                m.put("entries", number(r.entries()));
-                putNumber(m, "broken_at", r.brokenAt());
-                putNumber(m, "anchored", r.anchored());
-                putNumber(m, "integrity_broken_at", r.integrityBrokenAt());
-                putNumber(m, "conformance_broken_at", r.conformanceBrokenAt());
-                putNumber(m, "unknown_version_at", r.unknownVersionAt());
-                putNumber(m, "checkpoint_gap_at", r.checkpointGapAt());
-                yield new JObject(m);
-            }
-        };
+        AuditVerifier.Report r = new AuditVerifier(keys, logId, lastSeen, Vocabulary.V0).verify(entries);
+        Map<String, JsonValue> m = new LinkedHashMap<>();
+        m.put("valid", new JBool(r.valid()));
+        m.put("entries", number(r.entries()));
+        putNumber(m, "broken_at", r.brokenAt());
+        putNumber(m, "anchored", r.anchored());
+        putNumber(m, "integrity_broken_at", r.integrityBrokenAt());
+        putNumber(m, "conformance_broken_at", r.conformanceBrokenAt());
+        putNumber(m, "unknown_version_at", r.unknownVersionAt());
+        putNumber(m, "checkpoint_gap_at", r.checkpointGapAt());
+        return new JObject(m);
     }
 
     private static List<JsonValue> array(JsonValue v, String name) throws Malformed {

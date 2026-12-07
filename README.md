@@ -8,11 +8,11 @@ TypeScript implementations.
 
 ## Conformance
 
-| Item           | Value                                                                                                                      |
-|----------------|----------------------------------------------------------------------------------------------------------------------------|
-| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)                                                                      |
-| Classes passed | `evaluator`, `selection`, `signatures` without ES256, `audit`, `audit-anchored` without ES256, `pdp` (SPEC-v0 section 8.1) |
-| Not yet        | ES256                                                                                                                      |
+| Item           | Value                                                                                          |
+|----------------|------------------------------------------------------------------------------------------------|
+| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)                                          |
+| Classes passed | `evaluator`, `selection`, `signatures`, `audit`, `audit-anchored`, `pdp` (SPEC-v0 section 8.1) |
+| Algorithms     | `EdDSA` with Ed25519 and the optional `ES256`                                                  |
 
 CI runs `mandate-conformance` from the pinned tag on every push and on every pull request: against
 the process harness, and for `pdp` against the test PDP over HTTP. The unit tests also run the cases of these classes directly, so a local build
@@ -92,8 +92,10 @@ rate limits. Never use it in operation.
 - Ed25519 verification is written from RFC 8032 with `BigInteger` arithmetic, not taken from the
   JDK provider. SPEC-v0 section 7.1 fixes choices where libraries differ: no cofactor, `k` reduced
   modulo L, `S` less than L, and no small-order or non-canonical points. Own code makes each choice
-  visible. ES256 is optional and not supported yet, so the harness answers such cases with
-  `unsupported`.
+  visible.
+- ES256 verification is written from FIPS 186-5 the same way, for the same reason. The signature
+  is `r || s` in exactly 64 octets, `r` and `s` are between 1 and n − 1, only the lower `s`
+  (`s` ≤ n/2) is accepted, and a key whose point is not on the curve verifies nothing.
 - The only runtime dependencies are networknt's validator and what it needs: Jackson 2, `com.ethlo.time:itu`
   and SLF4J.
 
