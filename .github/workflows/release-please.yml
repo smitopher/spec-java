@@ -50,7 +50,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Build, test and package
-        run: ./gradlew build distZip
+        run: ./gradlew -Prelease build distZip
 
       - name: Upload release assets
         env:
@@ -61,4 +61,4 @@ jobs:
       - name: Publish to GitHub Packages
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: ./gradlew publish
+        run: ./gradlew -Prelease publish

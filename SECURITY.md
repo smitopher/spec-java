@@ -25,5 +25,6 @@ every implementation.
 Every fix starts with a test that fails. If the conformance cases of the specification did not
 catch the flaw, the fix also proposes a case for the specification.
 
-The nightly scan in `.github/workflows/scheduled.yml` checks the dependencies for known
-vulnerabilities and opens an issue when it finds one.
+The workflow `.github/workflows/scheduled.yml` checks the dependencies for known vulnerabilities
+every night. On the 1st and 15th of every month, it also fuzzes every parser of outside input for
+45 minutes each. A failure in either check opens an issue.

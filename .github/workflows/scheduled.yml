@@ -1,11 +1,21 @@
 name: Scheduled
 
-# Vulnerabilities in dependencies become known without a commit, so they are checked every night. A
-# finding opens an issue, or comments on the open one; main itself is never changed by these runs.
+# Checks that do not depend on a change: vulnerabilities in dependencies become known without a commit
+# (every night), and long fuzzing finds what the short regression runs of every build do not (on the 1st
+# and 15th of every month). A failure opens an issue, or comments on the open one; main itself is never
+# changed by these runs.
 on:
   schedule:
     - cron: "17 2 * * *" # security, every night
+    - cron: "29 3 1,15 * *" # fuzzing, twice a month
   workflow_dispatch:
+    inputs:
+      what:
+        description: "security or fuzz"
+        required: true
+        default: security
+        type: choice
+        options: [security, fuzz]
 
 permissions:
   contents: read
@@ -13,6 +23,7 @@ permissions:
 jobs:
   security:
     name: Security (osv-scanner)
+    if: github.event.schedule == '17 2 * * *' || inputs.what == 'security'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -27,9 +38,51 @@ jobs:
             --lockfile=gradle.lockfile
             --lockfile=buildscript-gradle.lockfile
 
+  # One job for each @FuzzTest method of FuzzTests, at most four at a time: Jazzer fuzzes one target per
+  # run. A new target needs a line here.
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    if: github.event.schedule == '29 3 1,15 * *' || inputs.what == 'fuzz'
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        target: [json, mandate, harness, signedMandate, auditLog, pdp]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - run: ./gradlew test --rerun --tests "io.github.smitopher.homemandate.fuzz.FuzzTests.$TARGET"
+        env:
+          TARGET: ${{ matrix.target }}
+          JAZZER_FUZZ: "1"
+          JAZZER_MAX_DURATION: 45m
+
+      # Jazzer writes a failing input to the inputs directory of the target; commit it there to keep it as a
+      # regression case.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-failure-${{ matrix.target }}
+          path: |
+            src/test/resources/io/github/smitopher/homemandate/fuzz/FuzzTestsInputs/${{ matrix.target }}/
+            crash-*
+          if-no-files-found: ignore
+
   report:
     name: Report a failure
-    needs: [security]
+    needs: [security, fuzz]
     if: failure() && github.event_name == 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -39,7 +92,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TITLE: "Scheduled check failed: security"
+          TITLE: "Scheduled check failed: ${{ github.event.schedule == '17 2 * * *' && 'security' || 'fuzzing' }}"
           RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           number="$(gh issue list --state open --limit 100 --json number,title --jq '.[] | select(.title == env.TITLE) | .number' | head -n 1)"

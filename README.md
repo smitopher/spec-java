@@ -35,12 +35,25 @@ Build the library and run all tests:
 ```
 
 The build also runs Spotless and SpotBugs, and it fails on a formatting difference or a SpotBugs finding.
+It also writes a JaCoCo coverage report to `build/reports/jacoco/test/`, and CI shows the totals on the
+summary page of each run.
 Spotless uses the Eclipse formatter settings and the import order of openHAB, from the
 `org.openhab.tools:openhab-codestyle` artifact. Format the code before a commit:
 
 ```bash
 ./gradlew spotlessApply
 ```
+
+The fuzz tests in `FuzzTests` use [Jazzer](https://github.com/CodeIntelligenceTesting/jazzer). A
+normal build runs each target once for every seed, and the seeds are the conformance cases. To fuzz
+one target, for example `mandate`, run:
+
+```bash
+JAZZER_FUZZ=1 JAZZER_MAX_DURATION=5m ./gradlew test --rerun --tests 'io.github.smitopher.homemandate.fuzz.FuzzTests.mandate'
+```
+
+Jazzer saves an input that fails in `src/test/resources/.../FuzzTestsInputs/<target>`. Commit that
+file with the fix, so that every later build runs it.
 
 ## Run the conformance tool
 
@@ -133,6 +146,11 @@ to the `pom.xml` and a `<server>` with the same `id` to `~/.m2/settings.xml`:
 
 For Gradle, add the same URL as a `maven` repository with credentials, and the dependency
 `io.github.smitopher:home-mandate:0.2.0`.
+
+Every push to `main` that passes CI is also published as a snapshot of the next patch version, for
+example `0.2.1-SNAPSHOT` after the release `0.2.0`. A snapshot can change at any time, so use it
+only to test a change before its release. In Maven, the repository then needs
+`<snapshots><enabled>true</enabled></snapshots>`.
 
 ## License
 

@@ -26,6 +26,21 @@ jobs:
       - name: Build and run unit and conformance tests
         run: ./gradlew build installDist
 
+      # The totals of the JaCoCo report that ./gradlew build wrote, on the summary page of the run.
+      - name: Summarize coverage
+        run: |
+          python3 - build/reports/jacoco/test/jacocoTestReport.xml >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import sys, xml.etree.ElementTree as ET
+          counters = {c.get("type"): c for c in ET.parse(sys.argv[1]).getroot().findall("counter")}
+          print("| Coverage | Covered | Total | Percent |")
+          print("|---|---|---|---|")
+          for kind in ("LINE", "BRANCH", "METHOD"):
+              c = counters[kind]
+              covered, missed = int(c.get("covered")), int(c.get("missed"))
+              total = covered + missed
+              print(f"| {kind.lower()} | {covered} | {total} | {100 * covered / total:.1f} % |")
+          EOF
+
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: spec/go.mod
@@ -58,7 +73,7 @@ jobs:
           done
           "$RUNNER_TEMP/mandate-conformance" \
             -classes pdp \
-            -name home-mandate-java -version "$(cat version.txt)" \
+            -name home-mandate-java -version "$(./gradlew -q printVersion)" \
             -report pdp-report.json \
             -authzen http://127.0.0.1:8181 \
             -control http://127.0.0.1:8181/test/state \
@@ -71,3 +86,37 @@ jobs:
           path: |
             conformance-report.json
             pdp-report.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: coverage-report
+          path: build/reports/jacoco/test/
+          if-no-files-found: ignore
+
+  # Every push to main that passes the build and both conformance runs is published to GitHub Packages as a snapshot
+  # of the next patch version (build.gradle.kts). Pull requests publish nothing.
+  snapshot:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - name: Publish the snapshot to GitHub Packages
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: ./gradlew publish

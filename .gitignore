@@ -6,3 +6,7 @@ build/
 conformance-report.json
 report.json
 mandate-conformance
+
+# Jazzer: the corpus a fuzzing run builds, and crash inputs when no inputs directory exists.
+.cifuzz-corpus/
+/crash-*

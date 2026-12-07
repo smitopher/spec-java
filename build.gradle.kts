@@ -2,13 +2,23 @@ plugins {
     `java-library`
     application
     `maven-publish`
+    jacoco
     id("com.diffplug.spotless") version "8.12.0"
     id("com.github.spotbugs") version "6.5.15"
 }
 
 group = "io.github.smitopher"
-// release-please writes the version to version.txt (see release-please-config.json).
-version = file("version.txt").readText().trim()
+// release-please writes the version of the last release to version.txt (see release-please-config.json). A release
+// build passes -Prelease and gets that version. Every other build is a snapshot of the next patch version, so that a
+// snapshot always sorts after the last release: 0.2.0 gives 0.2.1-SNAPSHOT.
+val released = file("version.txt").readText().trim()
+version =
+    if (providers.gradleProperty("release").isPresent) {
+        released
+    } else {
+        val (major, minor, patch) = released.split(".").map { it.toInt() }
+        "$major.$minor.${patch + 1}-SNAPSHOT"
+    }
 description = "Java implementation of the Home-Mandate Specification v0, written from the specification text and its conformance cases."
 
 // Java 21 is openHAB's baseline. Gradle compiles, tests and runs the harness with a JDK 21 toolchain; the foojay
@@ -38,6 +48,12 @@ buildscript {
     }
 }
 
+// For scripts that need the version this build produces, such as the pdp step of CI.
+tasks.register("printVersion") {
+    val v = project.version.toString()
+    doLast { println(v) }
+}
+
 tasks.register("resolveAndLockAll") {
     notCompatibleWithConfigurationCache("resolves every configuration")
     doFirst {
@@ -60,6 +76,9 @@ dependencies {
     implementation(platform("com.fasterxml.jackson:jackson-bom:2.22.4"))
     testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation("org.junit.jupiter:junit-jupiter-params")
+    // Fuzz tests (FuzzTests): regression mode in every build, fuzzing mode in the scheduled workflow.
+    testImplementation("com.code-intelligence:jazzer-junit:0.30.0")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -98,6 +117,24 @@ spotless {
 
 tasks.matching { it.name.startsWith("spotless") }.configureEach {
     dependsOn(extractCodestyle)
+}
+
+// Line and branch coverage of the unit, conformance and fuzz tests (regression mode), as HTML for people and XML for
+// tools. `./gradlew check` writes build/reports/jacoco/test/.
+jacoco {
+    toolVersion = "0.8.16"
+}
+
+tasks.jacocoTestReport {
+    dependsOn(tasks.test)
+    reports {
+        xml.required = true
+        html.required = true
+    }
+}
+
+tasks.check {
+    dependsOn(tasks.jacocoTestReport)
 }
 
 spotbugs {
