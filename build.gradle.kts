@@ -30,6 +30,9 @@ val codestyle = configurations.create("codestyle")
 
 dependencies {
     codestyle("org.openhab.tools:openhab-codestyle:0.18.0") { isTransitive = false }
+    // Validates audit entries against the audit schemas of the specification (SPEC-v0 section 9.4). Version 2 is the
+    // line built on Jackson 2, which openHAB ships.
+    implementation("com.networknt:json-schema-validator:2.0.8")
     testImplementation(platform("org.junit:junit-bom:5.13.4"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")

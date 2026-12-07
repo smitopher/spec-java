@@ -32,4 +32,8 @@ final class Base64Url {
         // Re-encoding gives back the text only if the unused bits were zero.
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes).equals(text) ? bytes : null;
     }
+
+    static String encode(byte[] bytes) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
 }

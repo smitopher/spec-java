@@ -29,8 +29,8 @@ import io.github.smitopher.homemandate.json.JsonValue.JString;
 import io.github.smitopher.homemandate.json.JsonWriter;
 
 /**
- * Runs the cases of the conformance classes {@code evaluator}, {@code selection} and {@code signatures} (SPEC-v0
- * section 8.1) through the
+ * Runs the cases of the conformance classes {@code evaluator}, {@code selection}, {@code signatures}, {@code audit}
+ * and {@code audit-anchored} (SPEC-v0 section 8.1) through the
  * process harness, the same way {@code mandate-conformance -exec} does, from the spec submodule.
  *
  * @author Christopher Smith - Initial contribution
@@ -65,6 +65,9 @@ class ConformanceTest {
         JObject manifest = (JObject) JsonParser.lenient(Files.readString(SPEC.resolve("conformance/manifest.json")));
         check(manifest, "vocabulary/v0.json", "vocabulary-v0.json");
         check(manifest, "data/forbidden-codepoints-v0.json", "forbidden-codepoints-v0.json");
+        check(manifest, "schema/audit-v0.schema.json", "audit-v0.schema.json");
+        check(manifest, "schema/audit-v1.schema.json", "audit-v1.schema.json");
+        check(manifest, "data/corrections-v0.json", "corrections-v0.json");
     }
 
     private static void check(JObject manifest, String path, String resource) throws IOException, Exception {
@@ -244,6 +247,77 @@ class ConformanceTest {
                 assertEquals(text(c, "digest"), text(response, "digest"), why);
             });
         });
+    }
+
+    @TestFactory
+    Stream<DynamicTest> auditLogs() throws Exception {
+        return Stream.of("audit-v0.json", "audit-v1.json").flatMap(name -> {
+            CaseFile f;
+            try {
+                f = CaseFile.read(name);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return f.list("logs").stream().map(v -> {
+                JObject c = (JObject) v;
+                return DynamicTest.dynamicTest(id(c), () -> auditLog(f, c));
+            });
+        });
+    }
+
+    private void auditLog(CaseFile f, JObject c) throws Exception {
+        StringBuilder line = new StringBuilder("{\"op\":\"verify_audit\",\"id\":").append(f.raw(c.get("id")));
+        List<JsonValue> entries = c.get("entries") instanceof JsonValue.JArray a ? a.items() : List.of();
+        // mandate-conformance omits empty arrays and strings (omitempty).
+        if (!entries.isEmpty()) {
+            line.append(",\"entries\":[");
+            for (int i = 0; i < entries.size(); i++) {
+                line.append(i > 0 ? "," : "").append(JsonWriter.compact(new JString(f.raw(entries.get(i)))));
+            }
+            line.append(']');
+        }
+        for (String member : List.of("jsonl", "jsonl_base64", "entries_base64", "log_id", "last_seen")) {
+            if (c.has(member) && !"".equals(text(c, member))) {
+                line.append(",\"").append(member).append("\":").append(f.raw(c.get(member)));
+            }
+        }
+        if (c.has("keys")) {
+            String keys = Files.readString(SPEC.resolve(text(c, "keys")), StandardCharsets.UTF_8);
+            line.append(",\"keys\":").append(JsonWriter.compact(new JString(keys)));
+        }
+        line.append('}');
+        JObject response = (JObject) JsonParser.lenient(harness.handle(line.toString()));
+        String why = id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why");
+        if (c.has("requires")) {
+            // ES256 is optional and not supported: such a case is not applicable (SPEC-v0 section 10.2).
+            assertEquals("{\"error\":\"unsupported\"}", JsonWriter.compact(response), why);
+            return;
+        }
+        boolean valid = "valid".equals(text(c, "expected"));
+        java.util.Map<String, JsonValue> expected = new java.util.LinkedHashMap<>();
+        expected.put("valid", new JsonValue.JBool(valid));
+        if (response.has("entries") && !(c.has("jsonl") || c.has("jsonl_base64"))) {
+            int count = c.has("entries_base64") ? ((JsonValue.JArray) c.get("entries_base64")).items().size()
+                    : entries.size();
+            assertEquals(count, ((JsonValue.JNumber) response.get("entries")).safeInteger().intValue(), why);
+        }
+        expected.put("entries", response.get("entries"));
+        for (String member : List.of("broken_at", "anchored", "integrity_broken_at", "conformance_broken_at",
+                "unknown_version_at", "checkpoint_gap_at")) {
+            if (c.has(member)) {
+                expected.put(member, c.get(member));
+            }
+        }
+        assertEquals(JsonWriter.canonical(new JObject(expected)), JsonWriter.canonical(response), why);
+
+        if (c.get("entry_digests") instanceof JsonValue.JArray digests) {
+            for (int i = 0; i < digests.items().size(); i++) {
+                String request = "{\"op\":\"entry_digest\",\"entry\":"
+                        + JsonWriter.compact(new JString(f.raw(entries.get(i)))) + "}";
+                JObject r = (JObject) JsonParser.lenient(harness.handle(request));
+                assertEquals(((JString) digests.items().get(i)).value(), text(r, "digest"), id(c) + " entry " + i);
+            }
+        }
     }
 
     private JObject validate(CaseFile f, JObject c) throws Exception {

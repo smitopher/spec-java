@@ -8,11 +8,11 @@ TypeScript implementations.
 
 ## Conformance
 
-| Item           | Value                                                                      |
-|----------------|----------------------------------------------------------------------------|
-| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)                      |
-| Classes passed | `evaluator`, `selection`, `signatures` without ES256 (SPEC-v0 section 8.1) |
-| Not yet        | `audit`, `audit-anchored`, `pdp`, ES256                                    |
+| Item           | Value                                                                                                               |
+|----------------|---------------------------------------------------------------------------------------------------------------------|
+| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)                                                               |
+| Classes passed | `evaluator`, `selection`, `signatures` without ES256, `audit`, `audit-anchored` without ES256 (SPEC-v0 section 8.1) |
+| Not yet        | `pdp`, ES256                                                                                                        |
 
 CI runs `mandate-conformance` from the pinned tag against the process harness on every push and on
 every pull request. The unit tests also run the cases of these classes directly, so a local build
@@ -67,15 +67,19 @@ cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
 - Hand-written code checks the schema of a mandate instead of a general JSON Schema library. Each
   keyword then behaves as the specification says: the code asserts formats, lengths count code
   points, and each pattern must match the whole string.
-- The normative data files (`vocabulary/v0.json` and `data/forbidden-codepoints-v0.json`) are copied
-  unchanged from the pinned tag. A test compares them with the SHA-256 values in
+- Audit entries are checked against the audit schemas of the specification with networknt's JSON Schema
+  validator, on Jackson 2, which openHAB ships. The validator sees an entry only after the strict parser read it. Format
+  assertions are on, and `date-time` uses this library's RFC 3339 reading instead of the validator's.
+- The normative data files (the vocabulary, the forbidden code points, the corrections and the audit schemas)
+  are copied unchanged from the pinned tag. A test compares them with the SHA-256 values in
   `conformance/manifest.json`.
 - Ed25519 verification is written from RFC 8032 with `BigInteger` arithmetic, not taken from the
   JDK provider. SPEC-v0 section 7.1 fixes choices where libraries differ: no cofactor, `k` reduced
   modulo L, `S` less than L, and no small-order or non-canonical points. Own code makes each choice
   visible. ES256 is optional and not supported yet, so the harness answers such cases with
   `unsupported`.
-- The library has no runtime dependencies.
+- The only runtime dependencies are networknt's validator and what it needs: Jackson 2, `com.ethlo.time:itu`
+  and SLF4J.
 
 ## Releases
 
