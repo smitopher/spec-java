@@ -119,6 +119,10 @@ class ConformanceTest {
                     mandates.append('}');
                 }
                 mandates.append(']');
+                if (mandates.length() == 2) {
+                    // As mandate-conformance sends an empty list.
+                    mandates.replace(0, 2, "null");
+                }
                 String line = "{\"op\":\"select\",\"id\":" + f.raw(c.get("id")) + ",\"mandates\":" + mandates
                         + ",\"subject\":" + f.raw(c.get("subject")) + ",\"request\":" + request(f, c, false) + "}";
                 JObject response = assertResult(c, (JObject) JsonParser.lenient(harness.handle(line)));
