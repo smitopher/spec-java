@@ -1,6 +1,7 @@
 plugins {
     `java-library`
     application
+    `maven-publish`
 }
 
 group = "io.github.smitopher"
@@ -14,6 +15,8 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
+    withSourcesJar()
+    withJavadocJar()
 }
 
 repositories {
@@ -37,6 +40,11 @@ tasks.withType<JavaCompile>().configureEach {
     options.compilerArgs.addAll(listOf("-Xlint:all", "-Werror"))
 }
 
+tasks.javadoc {
+    // Keep every doclint check except the one for members without a comment.
+    (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:all,-missing", "-quiet")
+}
+
 tasks.jar {
     manifest {
         attributes(
@@ -53,5 +61,46 @@ tasks.test {
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.SHORT
+    }
+}
+
+publishing {
+    publications {
+        create<MavenPublication>("maven") {
+            artifactId = "home-mandate"
+            from(components["java"])
+            pom {
+                name = "home-mandate-java"
+                description = project.description
+                url = "https://github.com/smitopher/spec-java"
+                licenses {
+                    license {
+                        name = "Apache-2.0"
+                        url = "https://www.apache.org/licenses/LICENSE-2.0"
+                    }
+                }
+                developers {
+                    developer {
+                        id = "smitopher"
+                        name = "Christopher Smith"
+                    }
+                }
+                scm {
+                    url = "https://github.com/smitopher/spec-java"
+                    connection = "scm:git:https://github.com/smitopher/spec-java.git"
+                }
+            }
+        }
+    }
+    repositories {
+        // The Maven registry of GitHub Packages for this repository. The release workflow passes its token.
+        maven {
+            name = "GitHubPackages"
+            url = uri("https://maven.pkg.github.com/smitopher/spec-java")
+            credentials {
+                username = System.getenv("GITHUB_ACTOR")
+                password = System.getenv("GITHUB_TOKEN")
+            }
+        }
     }
 }
