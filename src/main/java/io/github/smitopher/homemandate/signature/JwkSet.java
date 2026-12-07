@@ -37,6 +37,14 @@ final class JwkSet {
      * does not make the key set unusable.
      */
     record Key(Type type, byte[] x, byte[] y, boolean onCurve) {
+
+        /** Whether the signature over the message verifies with this key, by the algorithm of its type. */
+        boolean verify(byte[] message, byte[] signature) {
+            if (!onCurve) {
+                return false;
+            }
+            return type == Type.ED25519 ? Ed25519.verify(x, message, signature) : P256.verify(x, y, message, signature);
+        }
     }
 
     /** The empty set that verifies nothing, for a key set that cannot be used. */
@@ -146,8 +154,7 @@ final class JwkSet {
             if (x == null || y == null) {
                 return null;
             }
-            // Whether the point lies on the curve matters only to a verifier with ES256; this one has none yet.
-            return new Key(Type.P256, x, y, false);
+            return new Key(Type.P256, x, y, P256.isOnCurve(x, y));
         }
         // Another key type or curve (RSA, X25519, ...) cannot be used.
         return null;

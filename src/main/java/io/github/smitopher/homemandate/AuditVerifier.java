@@ -55,20 +55,14 @@ public final class AuditVerifier {
         }
     }
 
-    /** The result of a verification; the {@code Long} members are null where the section reports nothing. */
-    public sealed interface Outcome {
-    }
-
     /**
+     * The result of a verification; the {@code Long} members are null where the section reports nothing.
+     *
      * @param anchored for a valid log verified with keys, the {@code seq} up to which a verified checkpoint covers it
      * @param checkpointGapAt for a valid log with a checkpoint, the first entry after which the cadence was missed
      */
     public record Report(boolean valid, int entries, Long brokenAt, Long anchored, Long integrityBrokenAt,
-            Long conformanceBrokenAt, Long unknownVersionAt, Long checkpointGapAt) implements Outcome {
-    }
-
-    /** A checkpoint's {@code kid} names a key of an algorithm this verifier does not implement (ES256). */
-    public record Unsupported() implements Outcome {
+            Long conformanceBrokenAt, Long unknownVersionAt, Long checkpointGapAt) {
     }
 
     private final CheckpointKeys keys;
@@ -117,7 +111,7 @@ public final class AuditVerifier {
         return Entry.read(entry).digest;
     }
 
-    public Outcome verify(List<byte[]> texts) {
+    public Report verify(List<byte[]> texts) {
         List<Entry> entries = new ArrayList<>();
         for (byte[] t : texts) {
             entries.add(Entry.read(t));
@@ -178,9 +172,6 @@ public final class AuditVerifier {
 
         // Condition 4: the checkpoints, and the position the relying party saw.
         Condition4 c4 = checkCondition4(entries);
-        if (c4 == null) {
-            return new Unsupported();
-        }
         if (c4.firstViolation >= 0) {
             firstIntegrity = firstIntegrity < 0 ? c4.firstViolation : Math.min(firstIntegrity, c4.firstViolation);
         }
@@ -266,7 +257,6 @@ public final class AuditVerifier {
     private record Truncation(long upToSeq, String lastDigest) {
     }
 
-    /** Returns null if a checkpoint cannot be checked with the keys given. */
     private Condition4 checkCondition4(List<Entry> entries) {
         int first = -1;
         String commonLogId = null;
@@ -287,12 +277,10 @@ public final class AuditVerifier {
             if (ok && keys != null) {
                 ok = logId == null || logId.equals(id);
                 if (ok) {
-                    switch (verifyCheckpoint(e, id, signature)) {
-                        case VERIFIED -> anchored = e.seq - 1;
-                        case FAILED -> ok = false;
-                        case UNSUPPORTED -> {
-                            return null;
-                        }
+                    if (verifyCheckpoint(e, id, signature)) {
+                        anchored = e.seq - 1;
+                    } else {
+                        ok = false;
                     }
                 }
             }
@@ -342,9 +330,9 @@ public final class AuditVerifier {
         return new Condition4(-1, fallback, true, anchored);
     }
 
-    private CheckpointKeys.Verdict verifyCheckpoint(Entry e, String id, String signature) {
+    private boolean verifyCheckpoint(Entry e, String id, String signature) {
         if (e.seq == null || !(e.prev instanceof JString prev) || !(e.member("recorded_at") instanceof JString at)) {
-            return CheckpointKeys.Verdict.FAILED;
+            return false;
         }
         Map<String, JsonValue> payload = new LinkedHashMap<>();
         payload.put("type", new JString(CHECKPOINT_TYPE));

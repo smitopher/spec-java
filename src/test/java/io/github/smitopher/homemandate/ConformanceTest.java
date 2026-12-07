@@ -186,11 +186,6 @@ class ConformanceTest {
                         + f.raw(c.get("jws")) + issuer + ",\"keys\":" + JsonWriter.compact(new JString(keys)) + "}";
                 JObject response = (JObject) JsonParser.lenient(harness.handle(line));
                 String why = id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why");
-                if (c.has("requires")) {
-                    // ES256 is optional and not supported: such a case is not applicable (SPEC-v0 section 10.2).
-                    assertEquals("{\"error\":\"unsupported\"}", JsonWriter.compact(response), why);
-                    return;
-                }
                 if ("valid".equals(text(c, "expected"))) {
                     assertEquals("{\"valid\":true,\"digest\":\"" + text(c, "digest") + "\"}",
                             JsonWriter.compact(response), why);
@@ -288,11 +283,6 @@ class ConformanceTest {
         line.append('}');
         JObject response = (JObject) JsonParser.lenient(harness.handle(line.toString()));
         String why = id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why");
-        if (c.has("requires")) {
-            // ES256 is optional and not supported: such a case is not applicable (SPEC-v0 section 10.2).
-            assertEquals("{\"error\":\"unsupported\"}", JsonWriter.compact(response), why);
-            return;
-        }
         boolean valid = "valid".equals(text(c, "expected"));
         java.util.Map<String, JsonValue> expected = new java.util.LinkedHashMap<>();
         expected.put("valid", new JsonValue.JBool(valid));
