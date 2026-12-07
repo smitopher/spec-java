@@ -4,7 +4,8 @@ plugins {
 }
 
 group = "io.github.smitopher"
-version = "0.1.0-SNAPSHOT"
+// release-please writes the version to version.txt (see release-please-config.json).
+version = file("version.txt").readText().trim()
 description = "Java implementation of the Home-Mandate Specification v0, written from the specification text and its conformance cases."
 
 // Compile for Java 21 (openHAB's baseline) with whatever newer JDK runs Gradle.
