@@ -197,10 +197,11 @@ public final class Harness {
             }
             case "verify_signed" -> {
                 members(req, Set.of("jws", "issuer", "keys"));
-                if (!(req.get("jws") instanceof JString jws) || !(req.get("issuer") instanceof JString issuer)) {
-                    throw new Malformed("verify_signed needs jws and issuer");
-                }
-                yield switch (verifier.verify(jws.value(), issuer.value(), mandateText(req.get("keys")))) {
+                // mandate-conformance omits empty strings (omitempty), so a missing jws or issuer is empty.
+                String jws = optionalString(req, "jws");
+                String issuer = optionalString(req, "issuer");
+                byte[] keys = req.has("keys") ? mandateText(req.get("keys")) : new byte[0];
+                yield switch (verifier.verify(jws, issuer, keys)) {
                     case SignedMandateVerifier.Verdict.Valid v -> {
                         Map<String, JsonValue> m = new LinkedHashMap<>();
                         m.put("valid", new JBool(true));
@@ -381,6 +382,17 @@ public final class Harness {
                 throw new Malformed("unknown member " + name);
             }
         }
+    }
+
+    private static String optionalString(JObject o, String name) throws Malformed {
+        JsonValue v = o.get(name);
+        if (v == null) {
+            return "";
+        }
+        if (!(v instanceof JString s)) {
+            throw new Malformed(name + " is a string");
+        }
+        return s.value();
     }
 
     private static JObject error(String message) {
