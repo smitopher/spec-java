@@ -1,7 +1,5 @@
-/*
- * Copyright 2026 Christopher Smith
- * SPDX-License-Identifier: Apache-2.0
- */
+// SPDX-License-Identifier: Apache-2.0
+
 package io.github.smitopher.homemandate;
 
 import java.time.DayOfWeek;
