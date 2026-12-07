@@ -58,7 +58,7 @@ dependencies {
     implementation("com.networknt:json-schema-validator:2.0.8")
     // The Jackson that networknt 2.0.8 asks for (2.22.1) has known vulnerabilities; the newest 2.22 patch fixes them.
     implementation(platform("com.fasterxml.jackson:jackson-bom:2.22.4"))
-    testImplementation(platform("org.junit:junit-bom:5.13.4"))
+    testImplementation(platform("org.junit:junit-bom:6.1.3"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
