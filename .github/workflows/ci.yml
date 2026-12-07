@@ -43,8 +43,31 @@ jobs:
           -report conformance-report.json
           -exec build/install/home-mandate-harness/bin/home-mandate-harness
 
+      # The class pdp runs over the HTTP binding (SPEC-v0 section 10.3), against the test PDP on a loopback address.
+      - name: Run mandate-conformance against the PDP over HTTP
+        run: |
+          token="$(openssl rand -hex 32)"
+          echo "::add-mask::$token"
+          build/install/home-mandate-harness/bin/home-mandate-harness \
+            --serve-authzen 127.0.0.1:8181 --token "$token" > "$RUNNER_TEMP/pdp.out" &
+          pdp=$!
+          trap 'kill "$pdp"' EXIT
+          for _ in $(seq 100); do
+            grep -q authzen "$RUNNER_TEMP/pdp.out" && break
+            sleep 0.2
+          done
+          "$RUNNER_TEMP/mandate-conformance" \
+            -classes pdp \
+            -name home-mandate-java -version "$(cat version.txt)" \
+            -report pdp-report.json \
+            -authzen http://127.0.0.1:8181 \
+            -control http://127.0.0.1:8181/test/state \
+            -header "Authorization: Bearer $token"
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: conformance-report
-          path: conformance-report.json
+          path: |
+            conformance-report.json
+            pdp-report.json
