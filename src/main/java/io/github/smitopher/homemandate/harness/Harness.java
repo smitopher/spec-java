@@ -27,6 +27,8 @@ import io.github.smitopher.homemandate.MandateParser.InvalidMandateException;
 import io.github.smitopher.homemandate.Request;
 import io.github.smitopher.homemandate.Result;
 import io.github.smitopher.homemandate.Selection;
+import io.github.smitopher.homemandate.Succession;
+import io.github.smitopher.homemandate.signature.SignedMandateVerifier;
 import io.github.smitopher.homemandate.json.JsonException;
 import io.github.smitopher.homemandate.json.JsonParser;
 import io.github.smitopher.homemandate.json.JsonValue;
@@ -46,11 +48,14 @@ import io.github.smitopher.homemandate.json.JsonWriter;
 public final class Harness {
 
     static final String NAME = "home-mandate-java";
-    private static final List<String> OPS = List.of("validate", "evaluate", "select");
+    /** The verifier under test counts as this audience (SPEC-v0 section 8, signed-v0.json). */
+    static final String TEST_AUDIENCE = "hm-verifier:conf-0001";
+    private static final List<String> OPS = List.of("validate", "evaluate", "select", "succession", "verify_signed");
 
     private final MandateParser parser = new MandateParser();
     private final Evaluator evaluator = new Evaluator();
     private final Selection selection = new Selection();
+    private final SignedMandateVerifier verifier = new SignedMandateVerifier(TEST_AUDIENCE);
 
     public static void main(String[] args) throws IOException {
         Harness harness = new Harness();
@@ -166,6 +171,45 @@ public final class Harness {
                     response.members().put("selected", new JString(outcome.selected()));
                 }
                 yield response;
+            }
+            case "succession" -> {
+                members(req, Set.of("stored", "offered", "stored_revoked"));
+                boolean storedRevoked = false;
+                if (req.has("stored_revoked")) {
+                    if (!(req.get("stored_revoked") instanceof JBool b)) {
+                        throw new Malformed("stored_revoked is a boolean");
+                    }
+                    storedRevoked = b.value();
+                }
+                Succession.Outcome outcome;
+                try {
+                    outcome = Succession.check(parser.parse(mandateText(req.get("stored"))), storedRevoked,
+                            parser.parse(mandateText(req.get("offered"))));
+                } catch (InvalidMandateException e) {
+                    outcome = new Succession.Outcome(false, false);
+                }
+                Map<String, JsonValue> m = new LinkedHashMap<>();
+                m.put("accept", new JBool(outcome.accept()));
+                if (outcome.accept() && outcome.confirm()) {
+                    m.put("confirm", new JBool(true));
+                }
+                yield new JObject(m);
+            }
+            case "verify_signed" -> {
+                members(req, Set.of("jws", "issuer", "keys"));
+                if (!(req.get("jws") instanceof JString jws) || !(req.get("issuer") instanceof JString issuer)) {
+                    throw new Malformed("verify_signed needs jws and issuer");
+                }
+                yield switch (verifier.verify(jws.value(), issuer.value(), mandateText(req.get("keys")))) {
+                    case SignedMandateVerifier.Verdict.Valid v -> {
+                        Map<String, JsonValue> m = new LinkedHashMap<>();
+                        m.put("valid", new JBool(true));
+                        m.put("digest", new JString(v.mandate().digest()));
+                        yield new JObject(m);
+                    }
+                    case SignedMandateVerifier.Verdict.Invalid i -> new JObject(Map.of("valid", new JBool(false)));
+                    case SignedMandateVerifier.Verdict.Unsupported u -> unsupported();
+                };
             }
             default -> unsupported();
         };
@@ -295,9 +339,10 @@ public final class Harness {
         return base64(s.value());
     }
 
+    /** A document passed as JSON text inside a string (a mandate or a key set), as its UTF-8 bytes. */
     private static byte[] mandateText(JsonValue v) throws Malformed {
         if (!(v instanceof JString s)) {
-            throw new Malformed("mandate is JSON text in a string");
+            throw new Malformed("documents are JSON text in a string");
         }
         // A string with a lone surrogate has no UTF-8 form. getBytes would replace it with '?', which could turn an
         // invalid document into a valid one, so the document is passed on as bytes that are not UTF-8.

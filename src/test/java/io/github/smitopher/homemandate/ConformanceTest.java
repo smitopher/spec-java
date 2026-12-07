@@ -31,7 +31,8 @@ import io.github.smitopher.homemandate.json.JsonValue.JString;
 import io.github.smitopher.homemandate.json.JsonWriter;
 
 /**
- * Runs the cases of the conformance classes {@code evaluator} and {@code selection} (SPEC-v0 section 8.1) through the
+ * Runs the cases of the conformance classes {@code evaluator}, {@code selection} and {@code signatures} (SPEC-v0
+ * section 8.1) through the
  * process harness, the same way {@code mandate-conformance -exec} does, from the spec submodule.
  *
  * @author Christopher Smith - Initial contribution
@@ -168,6 +169,55 @@ class ConformanceTest {
             assertFalse(response.has("limited_rules"), why);
         }
         return response;
+    }
+
+    @TestFactory
+    Stream<DynamicTest> signedMandates() throws Exception {
+        CaseFile f = CaseFile.read("signed-v0.json");
+        return f.list("cases").stream().map(v -> {
+            JObject c = (JObject) v;
+            return DynamicTest.dynamicTest(id(c), () -> {
+                String keys = Files.readString(SPEC.resolve(text(c, "keys")), StandardCharsets.UTF_8);
+                String line = "{\"op\":\"verify_signed\",\"id\":" + f.raw(c.get("id")) + ",\"jws\":"
+                        + f.raw(c.get("jws")) + ",\"issuer\":" + f.raw(c.get("issuer")) + ",\"keys\":"
+                        + JsonWriter.compact(new JString(keys)) + "}";
+                JObject response = (JObject) JsonParser.lenient(harness.handle(line));
+                String why = id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why");
+                if (c.has("requires")) {
+                    // ES256 is optional and not supported: such a case is not applicable (SPEC-v0 section 10.2).
+                    assertEquals("{\"error\":\"unsupported\"}", JsonWriter.compact(response), why);
+                    return;
+                }
+                if ("valid".equals(text(c, "expected"))) {
+                    assertEquals("{\"valid\":true,\"digest\":\"" + text(c, "digest") + "\"}",
+                            JsonWriter.compact(response), why);
+                } else {
+                    assertEquals("{\"valid\":false}", JsonWriter.compact(response), why);
+                }
+            });
+        });
+    }
+
+    @TestFactory
+    Stream<DynamicTest> successions() throws Exception {
+        CaseFile f = CaseFile.read("succession-v0.json");
+        return f.list("cases").stream().map(v -> {
+            JObject c = (JObject) v;
+            return DynamicTest.dynamicTest(id(c), () -> {
+                boolean revoked = c.get("stored_revoked") instanceof JsonValue.JBool b && b.value();
+                String line = "{\"op\":\"succession\",\"id\":" + f.raw(c.get("id")) + ",\"stored\":"
+                        + JsonWriter.compact(new JString(f.raw(c.get("stored")))) + ",\"offered\":"
+                        + JsonWriter.compact(new JString(f.raw(c.get("offered"))))
+                        + (revoked ? ",\"stored_revoked\":true" : "") + "}";
+                JObject response = (JObject) JsonParser.lenient(harness.handle(line));
+                boolean confirm = c.get("confirm") instanceof JsonValue.JBool b && b.value();
+                String expected = "accept".equals(text(c, "expected"))
+                        ? (confirm ? "{\"accept\":true,\"confirm\":true}" : "{\"accept\":true}")
+                        : "{\"accept\":false}";
+                assertEquals(expected, JsonWriter.compact(response),
+                        id(c) + ": " + JsonWriter.compact(response) + " — " + text(c, "why"));
+            });
+        });
     }
 
     @TestFactory

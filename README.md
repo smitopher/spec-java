@@ -8,15 +8,15 @@ TypeScript implementations.
 
 ## Conformance
 
-| Item           | Value                                                       |
-|----------------|-------------------------------------------------------------|
-| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)       |
-| Classes passed | `evaluator`, `selection` (SPEC-v0 section 8.1)              |
-| Not yet        | `signatures`, `audit`, `audit-anchored`, `pdp`              |
+| Item           | Value                                                                      |
+|----------------|----------------------------------------------------------------------------|
+| Specification  | `v0.2.0` (the `spec` submodule is pinned to this tag)                      |
+| Classes passed | `evaluator`, `selection`, `signatures` without ES256 (SPEC-v0 section 8.1) |
+| Not yet        | `audit`, `audit-anchored`, `pdp`, ES256                                    |
 
 CI runs `mandate-conformance` from the pinned tag against the process harness on every push and on
-every pull request. The unit tests also run the cases of `cases-v0.json`, `invalid-v0.json`,
-`digest-v0.json` and `selection-v0.json` directly, so a local build needs no Go toolchain.
+every pull request. The unit tests also run the cases of these classes directly, so a local build
+needs no Go toolchain.
 
 ## Build
 
@@ -48,7 +48,7 @@ cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
 ```
 
 ```bash
-./mandate-conformance -classes evaluator,selection -report report.json -exec build/install/home-mandate-harness/bin/home-mandate-harness
+./mandate-conformance -classes evaluator,selection,signatures -report report.json -exec build/install/home-mandate-harness/bin/home-mandate-harness
 ```
 
 ## Design
@@ -61,6 +61,11 @@ cd spec && go build -o ../mandate-conformance ./cmd/mandate-conformance && cd ..
 - The normative data files (`vocabulary/v0.json` and `data/forbidden-codepoints-v0.json`) are copied
   unchanged from the pinned tag. A test compares them with the SHA-256 values in
   `conformance/manifest.json`.
+- Ed25519 verification is written from RFC 8032 with `BigInteger` arithmetic, not taken from the
+  JDK provider. SPEC-v0 section 7.1 fixes choices where libraries differ: no cofactor, `k` reduced
+  modulo L, `S` less than L, and no small-order or non-canonical points. Own code makes each choice
+  visible. ES256 is optional and not supported yet, so the harness answers such cases with
+  `unsupported`.
 - The library has no runtime dependencies.
 
 ## License
