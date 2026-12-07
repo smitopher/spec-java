@@ -130,11 +130,11 @@ public final class Harness {
                 if (!(req.get("subject") instanceof JObject subj) || !(req.get("request") instanceof JObject r)) {
                     throw new Malformed("select needs a subject and a request");
                 }
-                // No stored mandates arrive as null: mandate-conformance encodes an empty list that way.
+                // mandate-conformance leaves the member out when no mandates are stored (omitempty).
                 List<JsonValue> items;
                 if (req.get("mandates") instanceof JArray list) {
                     items = list.items();
-                } else if (req.get("mandates") instanceof JsonValue.JNull) {
+                } else if (req.get("mandates") == null || req.get("mandates") instanceof JsonValue.JNull) {
                     items = List.of();
                 } else {
                     throw new Malformed("mandates is an array");
