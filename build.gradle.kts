@@ -25,6 +25,29 @@ repositories {
     mavenCentral()
 }
 
+// Every resolved dependency, the build's own tools included, is locked in gradle.lockfile and
+// buildscript-gradle.lockfile, so that the nightly scan checks the versions a build actually uses. After a version
+// change: ./gradlew resolveAndLockAll --write-locks
+dependencyLocking {
+    lockAllConfigurations()
+}
+
+buildscript {
+    configurations.classpath {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+
+tasks.register("resolveAndLockAll") {
+    notCompatibleWithConfigurationCache("resolves every configuration")
+    doFirst {
+        require(gradle.startParameter.isWriteDependencyLocks) { "run with --write-locks" }
+    }
+    doLast {
+        configurations.filter { it.isCanBeResolved }.forEach { it.resolve() }
+    }
+}
+
 // The formatter settings and import order of openHAB, which the add-on on top of this library uses too.
 val codestyle = configurations.create("codestyle")
 
