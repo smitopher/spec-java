@@ -33,12 +33,18 @@ public final class JsonParser {
 
     private final String text;
     private final boolean strict;
+    private final boolean allowNoncharacters;
     private final Map<JsonValue, int[]> spans;
     private int pos;
 
     private JsonParser(String text, boolean strict, Map<JsonValue, int[]> spans) {
+        this(text, strict, false, spans);
+    }
+
+    private JsonParser(String text, boolean strict, boolean allowNoncharacters, Map<JsonValue, int[]> spans) {
         this.text = text;
         this.strict = strict;
+        this.allowNoncharacters = allowNoncharacters;
         this.spans = spans;
     }
 
@@ -50,6 +56,14 @@ public final class JsonParser {
     /** Decodes the bytes as UTF-8, rejecting malformed sequences, and parses them as {@link #strict(String)}. */
     public static JsonValue strict(byte[] utf8) throws JsonException {
         return strict(decodeUtf8(utf8));
+    }
+
+    /**
+     * Parses as {@link #strict(byte[])} but lets noncharacters through. SPEC-v0 section 4.3 step 1 attributes an
+     * invalid stored document to the agent and principal it names, and a noncharacter alone does not stop that.
+     */
+    public static JsonValue strictAllowingNoncharacters(byte[] utf8) throws JsonException {
+        return new JsonParser(decodeUtf8(utf8), true, true, null).document();
     }
 
     /** Parses a document without the I-JSON checks; duplicate member names are still rejected. */
@@ -237,7 +251,7 @@ public final class JsonParser {
                 throw error("lone surrogate");
             }
             int cp = s.codePointAt(i);
-            if (isNoncharacter(cp)) {
+            if (!allowNoncharacters && isNoncharacter(cp)) {
                 throw error("noncharacter");
             }
             i += Character.charCount(cp);

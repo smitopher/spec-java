@@ -8,8 +8,12 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintStream;
+import java.nio.ByteBuffer;
+import java.nio.CharBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -22,6 +26,7 @@ import io.github.smitopher.homemandate.MandateParser;
 import io.github.smitopher.homemandate.MandateParser.InvalidMandateException;
 import io.github.smitopher.homemandate.Request;
 import io.github.smitopher.homemandate.Result;
+import io.github.smitopher.homemandate.Selection;
 import io.github.smitopher.homemandate.json.JsonException;
 import io.github.smitopher.homemandate.json.JsonParser;
 import io.github.smitopher.homemandate.json.JsonValue;
@@ -41,10 +46,11 @@ import io.github.smitopher.homemandate.json.JsonWriter;
 public final class Harness {
 
     static final String NAME = "home-mandate-java";
-    private static final List<String> OPS = List.of("validate", "evaluate");
+    private static final List<String> OPS = List.of("validate", "evaluate", "select");
 
     private final MandateParser parser = new MandateParser();
     private final Evaluator evaluator = new Evaluator();
+    private final Selection selection = new Selection();
 
     public static void main(String[] args) throws IOException {
         Harness harness = new Harness();
@@ -107,7 +113,7 @@ public final class Harness {
                     throw new Malformed("evaluate needs a request object");
                 }
                 byte[] bytes = mandateBytes(req);
-                RequestReader reader = new RequestReader(r);
+                RequestReader reader = new RequestReader(r, true);
                 Result result;
                 try {
                     Mandate mandate = parser.parse(bytes);
@@ -118,6 +124,40 @@ public final class Harness {
                     result = Evaluator.invalidMandate();
                 }
                 yield result(result);
+            }
+            case "select" -> {
+                members(req, Set.of("mandates", "subject", "request"));
+                if (!(req.get("mandates") instanceof JArray list) || !(req.get("subject") instanceof JObject subj)
+                        || !(req.get("request") instanceof JObject r)) {
+                    throw new Malformed("select needs mandates, subject and request");
+                }
+                List<Selection.Stored> stored = new ArrayList<>();
+                for (JsonValue item : list.items()) {
+                    if (!(item instanceof JObject m)) {
+                        throw new Malformed("each stored mandate is an object");
+                    }
+                    members(m, Set.of("mandate", "revoked"), false);
+                    boolean revoked = false;
+                    if (m.has("revoked")) {
+                        if (!(m.get("revoked") instanceof JBool b)) {
+                            throw new Malformed("revoked is a boolean");
+                        }
+                        revoked = b.value();
+                    }
+                    stored.add(new Selection.Stored(mandateText(m.get("mandate")), revoked));
+                }
+                members(subj, Set.of("client_id", "principal"), false);
+                Selection.Subject subject = new Selection.Subject(
+                        subj.get("client_id") instanceof JString s ? s.value() : null,
+                        subj.get("principal") instanceof JString s ? s.value() : null);
+                // The status comes from the stored mandates, so a select request carries no revoked of its own.
+                RequestReader reader = new RequestReader(r, false);
+                Selection.Outcome outcome = selection.select(stored, subject, reader.request, reader.valid);
+                JObject response = result(outcome.result());
+                if (outcome.selected() != null) {
+                    response.members().put("selected", new JString(outcome.selected()));
+                }
+                yield response;
             }
             default -> unsupported();
         };
@@ -157,8 +197,9 @@ public final class Harness {
         final Request request;
         final boolean valid;
 
-        RequestReader(JObject r) throws Malformed {
-            members(r, Set.of("resource", "action", "parameters", "time", "timezone", "revoked"), false);
+        RequestReader(JObject r, boolean withStatus) throws Malformed {
+            members(r, withStatus ? Set.of("resource", "action", "parameters", "time", "timezone", "revoked")
+                    : Set.of("resource", "action", "parameters", "time", "timezone"), false);
             boolean ok = true;
             String entityId = null;
             String category = null;
@@ -238,23 +279,26 @@ public final class Harness {
             throw new Malformed("exactly one of mandate and mandate_base64");
         }
         if (text) {
-            if (!(req.get("mandate") instanceof JString s)) {
-                throw new Malformed("mandate is JSON text in a string");
-            }
-            // A string with a lone surrogate has no UTF-8 form. getBytes would replace it with '?', which could turn
-            // an invalid document into a valid one, so the document is passed on as bytes that are not UTF-8.
-            try {
-                java.nio.ByteBuffer buf = StandardCharsets.UTF_8.newEncoder()
-                        .encode(java.nio.CharBuffer.wrap(s.value()));
-                return java.util.Arrays.copyOf(buf.array(), buf.limit());
-            } catch (java.nio.charset.CharacterCodingException e) {
-                return new byte[] { (byte) 0xFF };
-            }
+            return mandateText(req.get("mandate"));
         }
         if (!(req.get("mandate_base64") instanceof JString s)) {
             throw new Malformed("mandate_base64 is a string");
         }
         return base64(s.value());
+    }
+
+    private static byte[] mandateText(JsonValue v) throws Malformed {
+        if (!(v instanceof JString s)) {
+            throw new Malformed("mandate is JSON text in a string");
+        }
+        // A string with a lone surrogate has no UTF-8 form. getBytes would replace it with '?', which could turn an
+        // invalid document into a valid one, so the document is passed on as bytes that are not UTF-8.
+        try {
+            ByteBuffer buf = StandardCharsets.UTF_8.newEncoder().encode(CharBuffer.wrap(s.value()));
+            return Arrays.copyOf(buf.array(), buf.limit());
+        } catch (CharacterCodingException e) {
+            return new byte[] { (byte) 0xFF };
+        }
     }
 
     private static byte[] base64(String s) throws Malformed {
